@@ -1,11 +1,15 @@
 // Widget readiness registry used by ReportView to coordinate CDN widgets
 // (next/script onLoad handlers + public/widgets/* module bridges).
-import { describe, it, expect, beforeEach } from 'bun:test';
+import { describe, it, expect, beforeEach, spyOn } from 'bun:test';
 import {
   onWidgetReady,
   markWidgetReady,
+  handleClassicWidgetLoad,
   isWidgetReady,
-  resetWidgetRegistry
+  resetWidgetRegistry,
+  announceWidgetFailure,
+  waitForWidget,
+  renderWidgetFailures
 } from '../../lib/widget-loader.js';
 
 describe('widget-loader', () => {
@@ -105,5 +109,105 @@ describe('widget-loader', () => {
     markWidgetReady('Chart');
     resetWidgetRegistry();
     expect(isWidgetReady('Chart')).toBe(false);
+  });
+
+  it('announces widget failures accessibly and avoids duplicate notices', () => {
+    document.body.innerHTML = '<div data-rf-widget-status role="status" aria-live="polite"></div>';
+    const status = document.querySelector('[role="status"]');
+    expect(status.textContent).toBe('');
+
+    announceWidgetFailure('chart');
+    announceWidgetFailure('chart');
+
+    const notices = status.querySelectorAll('.rf-widget-notice');
+    expect(notices).toHaveLength(1);
+    expect(notices[0].textContent).toContain('charts could not load');
+    expect(notices[0].textContent).toContain('report data and tables remain available');
+  });
+
+  it('keeps a classic script failure until the runtime global exists', () => {
+    document.body.innerHTML = '<div data-rf-widget-status role="status" aria-live="polite"></div>';
+    const status = document.querySelector('[data-rf-widget-status]');
+    announceWidgetFailure('chart');
+    handleClassicWidgetLoad('chart');
+    expect(isWidgetReady('chart')).toBe(false);
+    expect(status.textContent).toContain('charts could not load');
+
+    window.Chart = function Chart() {};
+    handleClassicWidgetLoad('chart');
+    expect(isWidgetReady('chart')).toBe(true);
+    expect(status.textContent).toBe('');
+  });
+
+  it('removes a matching failure notice when the widget becomes ready', () => {
+    document.body.innerHTML = '<div id="report-container"><div class="rf-report">'
+      + '<p data-rf-widget-notice="chart">chart failed</p>'
+      + '<p data-rf-widget-notice="vizdom">vizdom failed</p>'
+      + '</div></div>';
+
+    announceWidgetFailure('chart');
+    markWidgetReady('Chart');
+
+    expect(document.querySelector('[data-rf-widget-notice="chart"]')).toBeNull();
+    expect(document.querySelector('[data-rf-widget-notice="vizdom"]')).not.toBeNull();
+  });
+
+  it('keeps readiness callbacks alive across a recorded failure', () => {
+    const calls = [];
+    const unsubscribe = onWidgetReady('chart', () => calls.push('ready'));
+
+    announceWidgetFailure('chart');
+    expect(calls).toEqual([]);
+
+    markWidgetReady('chart');
+    expect(calls).toEqual(['ready']);
+    unsubscribe();
+  });
+
+  it('fires a ready callback when registration occurs while the widget is in a failed state', () => {
+    const calls = [];
+    announceWidgetFailure('chart');
+
+    const unsubscribe = onWidgetReady('chart', () => calls.push('recovered'));
+    expect(calls).toEqual([]);
+
+    markWidgetReady('chart');
+    expect(calls).toEqual(['recovered']);
+    unsubscribe();
+  });
+
+  it('still fires a ready callback when a failed widget is already materialized', () => {
+    const calls = [];
+    announceWidgetFailure('chart');
+    window.Chart = function Chart() {};
+
+    onWidgetReady('chart', () => calls.push('ready'));
+    expect(calls).toEqual(['ready']);
+  });
+
+  it('settles widget waiters when a widget fails', async () => {
+    const timer = spyOn(globalThis, 'setTimeout').mockImplementation(() => 0);
+    try {
+      const results = [];
+      waitForWidget('3d-force-graph', { timeoutMs: 1000 }).then(result => results.push(result));
+      await Promise.resolve();
+      expect(results).toEqual([]);
+      announceWidgetFailure('3d-force-graph');
+      await Promise.resolve();
+      expect(results).toEqual([false]);
+    } finally {
+      timer.mockRestore();
+    }
+  });
+
+  it('replays a widget failure notice after the report is rendered', () => {
+    document.body.innerHTML = '<div id="report-container"><p>Loading</p></div>';
+    announceWidgetFailure('chart');
+    const root = document.getElementById('report-container');
+    root.innerHTML = '<div class="rf-report"></div><div data-rf-widget-status role="status" aria-live="polite"></div>';
+
+    renderWidgetFailures(root);
+
+    expect(root.querySelector('[role="status"]').textContent).toContain('charts could not load');
   });
 });

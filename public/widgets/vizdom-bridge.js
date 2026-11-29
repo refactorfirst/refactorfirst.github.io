@@ -52,4 +52,5 @@ import('./vizdom_ts.min.js')
   })
   .catch(error => {
     console.warn('vizdom WASM graph layout unavailable:', error);
+    window.__rfAnnounceWidgetFailure?.('vizdom');
   });

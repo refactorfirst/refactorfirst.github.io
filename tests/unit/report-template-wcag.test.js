@@ -13,6 +13,7 @@ const template = readFileSync(
   path.join(ROOT, 'public/assets/refactor-first-report.mustache'),
   'utf8'
 );
+const globalCss = readFileSync(path.join(ROOT, 'app/globals.css'), 'utf8');
 const fixture = JSON.parse(
   readFileSync(path.join(ROOT, 'tests/fixtures/junit4-report.json'), 'utf8')
 );
@@ -85,6 +86,19 @@ describe('report template WCAG 2.2 AA (rendered with fixture data)', () => {
     expect(violations).toEqual([]);
   });
 
+  it('gives every graph popup trigger a descriptive accessible name', () => {
+    const buttons = [...doc.querySelectorAll('button[data-popup-2d], button[data-popup-3d]')];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      expect((button.getAttribute('aria-label') || '').trim()).not.toBe('');
+    }
+  });
+
+  it('explains source links and omitted isolated classes on the class map', () => {
+    expect(doc.body.textContent).toContain('Clicking a linked node opens its source file in a new tab.');
+    expect(doc.body.textContent).toContain('Classes with no incoming and no outgoing relationships are not shown.');
+  });
+
   it('the report section navigation is a named landmark', () => {
     for (const nav of doc.querySelectorAll('nav')) {
       expect((nav.getAttribute('aria-label') || '').trim()).not.toBe('');
@@ -142,6 +156,16 @@ describe('report template WCAG 2.2 AA (rendered with fixture data)', () => {
       expect(sparseDoc.getElementById(target.slice(1))).toBeNull();
     }
   });
+
+  it('renders each class relationship to break as its own wrapping block', () => {
+    const cell = doc.querySelector('[data-rf-table="package-relationships"] tbody tr td:last-child');
+    expect(cell.querySelectorAll('.rf-break-relationship').length).toBeGreaterThan(0);
+    expect(template).toMatch(/\.rf-break-relationship\s*\{\s*display:\s*block\s*;/);
+  });
+
+  it('sizes the app main box including its padding', () => {
+    expect(globalCss).toMatch(/main#app\s*\{[^}]*box-sizing:\s*border-box/s);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -172,6 +196,15 @@ describe('enhanced tables: sticky headers CSS (plan Phase 2)', () => {
     expect(rule).not.toBeNull();
     expect(rule[1]).toMatch(/color:\s*#[0-9a-fA-F]{3,6}/);
     expect(rule[1]).toMatch(/background:\s*#[0-9a-fA-F]{3,6}/);
+  });
+
+  it('keeps hidden pagination controls hidden despite the flex layout rule', () => {
+    expect(template).toMatch(/\.rf-table-pagination\[hidden\]\s*\{\s*display:\s*none\s*;/);
+    expect(template).toMatch(/\.rf-table-pagination:not\(\[hidden\]\)\s*\{\s*display:\s*flex\s*;/);
+  });
+
+  it('opens report navigation submenus when a keyboard user focuses within them', () => {
+    expect(template).toMatch(/\.rf-report nav ul li:focus-within ul\s*\{\s*display:\s*block\s*;/);
   });
 
   it('gives pagination buttons explicit background and text colors', () => {

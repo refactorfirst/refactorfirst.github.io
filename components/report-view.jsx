@@ -31,11 +31,18 @@ import {
   bindPopupHandlers,
   stashStatefulDom,
   graftStatefulDom,
-  destroyBubbleCharts
+  destroyBubbleCharts,
+  destroyPopupGraphState
 } from '../lib/report-view';
 import { enhanceTables } from '../lib/table-enhancer';
 import { renderErrorPage, logError } from '../lib/error-handler';
-import { isWidgetReady, markWidgetReady, onWidgetReady } from '../lib/widget-loader';
+import {
+  announceWidgetFailure,
+  isWidgetReady,
+  handleClassicWidgetLoad,
+  onWidgetReady,
+  renderWidgetFailures
+} from '../lib/widget-loader';
 import ToastRegion, { useToastNotifications } from './toast-notification';
 import { TABLE_CONFIG } from '../lib/table-operations';
 
@@ -51,7 +58,10 @@ const CLASSIC_WIDGETS = [
 // themselves via window.__rfMarkWidgetReady. The force-graph bridge loads
 // the 3D graph and its sprite labels as ES modules pinned to one shared
 // three build (the UMD used to ship a second, bundled three).
-const BRIDGE_WIDGETS = ['/widgets/vizdom-bridge.js', '/widgets/force-graph-bridge.js'];
+const BRIDGE_WIDGETS = [
+  { name: 'vizdom', src: '/widgets/vizdom-bridge.js' },
+  { name: '3d-force-graph', src: '/widgets/force-graph-bridge.js' }
+];
 
 /**
  * Fetches and renders a repository report with interactive table controls.
@@ -72,6 +82,7 @@ export default function ReportView({
   enhanceTablesImpl = enhanceTables
 }) {
   const containerRef = useRef(null);
+  const widgetStatusRef = useRef(null);
   const searchParams = useSearchParams();
   const [attempt, setAttempt] = useState(0);
   const [payload, setPayload] = useState(null);
@@ -164,6 +175,10 @@ export default function ReportView({
       // away with the markup; release their charts alongside the aborted
       // request instead of leaking live instances on dead canvases.
       destroyBubbleCharts();
+      // Same report-owned teardown for the popup graph state: dispose the
+      // live popup renderers and release the retained pan/zoom SVG instances
+      // before the replaced markup (or the unmounted report) discards them.
+      destroyPopupGraphState();
     };
   }, [username, repository, branch, environmentProp, platformBaseUrlProp, attempt]);
 
@@ -194,6 +209,7 @@ export default function ReportView({
           payload.template,
           prepareReportData(payload.data, tableStates)
         );
+        renderWidgetFailures(widgetStatusRef.current);
         container.dataset.resolvedBranch = payload.resolvedBranch;
 
         if (payloadChanged) {
@@ -293,6 +309,7 @@ export default function ReportView({
 
   return (
     <>
+      <div ref={widgetStatusRef} data-rf-widget-status="" role="status" aria-live="polite" />
       <div ref={containerRef} id="report-container">
         <p className="loading" role="status">Loading report&hellip;</p>
       </div>
@@ -302,11 +319,19 @@ export default function ReportView({
           key={widget.name}
           src={widget.src}
           strategy="lazyOnload"
-          onLoad={() => markWidgetReady(widget.name)}
+          onLoad={() => handleClassicWidgetLoad(widget.name)}
+          onReady={() => handleClassicWidgetLoad(widget.name)}
+          onError={() => announceWidgetFailure(widget.name)}
         />
       ))}
-      {BRIDGE_WIDGETS.map(src => (
-        <Script key={src} type="module" src={withBasePath(src)} strategy="lazyOnload" />
+      {BRIDGE_WIDGETS.map(widget => (
+        <Script
+          key={widget.src}
+          type="module"
+          src={withBasePath(widget.src)}
+          strategy="lazyOnload"
+          onError={() => announceWidgetFailure(widget.name)}
+        />
       ))}
     </>
   );

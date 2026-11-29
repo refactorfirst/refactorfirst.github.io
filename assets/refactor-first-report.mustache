@@ -14,6 +14,10 @@
         margin: 0 auto;
     }
 
+    .rf-report nav ul li:focus-within ul {
+        display: block;
+    }
+
     .rf-report .rf-header {
         padding: 0 40px;
     }
@@ -250,7 +254,7 @@
         outline-offset: 2px;
     }
 
-    .rf-table-pagination {
+    .rf-table-pagination:not([hidden]) {
         display: flex;
         flex-wrap: wrap;
         gap: 1rem;
@@ -258,6 +262,24 @@
         justify-content: center;
         margin: 0.75rem 0;
         contain: inline-size;
+    }
+
+    .rf-table-pagination[hidden] {
+        display: none;
+    }
+
+    .rf-break-relationship {
+        display: block;
+    }
+
+    .rf-widget-notice {
+        margin: 1rem auto;
+        max-width: 60rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid #ccc;
+        border-left: 4px solid #c0392b;
+        background: #f5f8fa;
+        color: #1f2d3d;
     }
 
     .rf-page-btn {
@@ -393,11 +415,13 @@
     <!-- Class Map Section -->
 <h2 id="CLASSMAP" class="rf-text-center">Class Map</h2>
 <button style="display: block; margin: 0 auto;" type="button"
-        data-popup-3d data-popup="popup-classGraph" data-container="graph-container-classGraph" data-dot-var="classGraph_dot">Show classGraph
+        data-popup-3d data-popup="popup-classGraph" data-container="graph-container-classGraph" data-dot-var="classGraph_dot"
+        aria-label="Show classGraph 3D Popup (3D class map)">Show classGraph
     3D Popup
 </button>
 <button style="display: block; margin: 0 auto;" type="button"
-        data-popup-2d data-popup="popup-classGraph" data-container="graph-container-classGraph" data-dot-var="classGraph_dot">Show classGraph 2D
+        data-popup-2d data-popup="popup-classGraph" data-container="graph-container-classGraph" data-dot-var="classGraph_dot"
+        aria-label="Show classGraph 2D Popup (2D class map)">Show classGraph 2D
     Popup
 </button>
 
@@ -407,6 +431,8 @@
     </div>
 
     <div class="rf-text-center">
+        Clicking a linked node opens its source file in a new tab.<br>
+        Classes with no incoming and no outgoing relationships are not shown.<br>
         Red lines represent relationships to remove.<br>
         Red nodes represent classes to remove.<br>
         Zoom in / out with your mouse wheel and click/move to drag the image.<br>
@@ -501,12 +527,14 @@
     {{#packageMap.hasEdges}}
         <h2 id="PACKAGEMAP" class="rf-text-center">Package Map</h2>
         <button style="display: block; margin: 0 auto;" type="button"
-                data-popup-3d data-popup="popup-packageGraph" data-container="graph-container-packageGraph" data-dot-var="packageGraph_dot">Show
+                data-popup-3d data-popup="popup-packageGraph" data-container="graph-container-packageGraph" data-dot-var="packageGraph_dot"
+                aria-label="Show packageGraph 3D Popup (3D package map)">Show
             packageGraph
             3D Popup
         </button>
         <button style="display: block; margin: 0 auto;" type="button"
-                data-popup-2d data-popup="popup-packageGraph" data-container="graph-container-packageGraph" data-dot-var="packageGraph_dot">Show
+                data-popup-2d data-popup="popup-packageGraph" data-container="graph-container-packageGraph" data-dot-var="packageGraph_dot"
+                aria-label="Show packageGraph 2D Popup (2D package map)">Show
             packageGraph 2D
             Popup
         </button>
@@ -583,8 +611,7 @@
                         <td class="rf-text-right">{{priority}}</td>
                         <td class="rf-text-right">{{cycleCount}}</td>
                         <td class="rf-text-right">{{effortRank}}</td>
-                        <td class="rf-text-left">{{#classRelationshipsToBreakPackage}}
-                            {{{.}}}<br>{{/classRelationshipsToBreakPackage}}</td>
+                        <td class="rf-text-left">{{#classRelationshipsToBreakPackage}}<span class="rf-break-relationship">{{{.}}}</span>{{/classRelationshipsToBreakPackage}}</td>
                     </tr>
                 {{/packageRelationshipsToRemove.relationships}}
                 </tbody>
@@ -757,11 +784,13 @@
             <h4 class="rf-text-center">Limiting number of cycles displayed to 1 to keep page load time fast</h4>
 
             <button style="display: block; margin: 0 auto;" type="button"
-                    data-popup-3d data-popup="popup-{{classCycles.largestCycle.cycleIdentifier}}" data-container="graph-container-{{classCycles.largestCycle.cycleIdentifier}}" data-dot-var="{{classCycles.largestCycle.cycleIdentifier}}_dot">
+                    data-popup-3d data-popup="popup-{{classCycles.largestCycle.cycleIdentifier}}" data-container="graph-container-{{classCycles.largestCycle.cycleIdentifier}}" data-dot-var="{{classCycles.largestCycle.cycleIdentifier}}_dot"
+                    aria-label="Show {{classCycles.largestCycle.cycleName}} 3D Popup (3D class cycle map)">
                 Show {{classCycles.largestCycle.cycleName}} 3D Popup
             </button>
             <button style="display: block; margin: 0 auto;" type="button"
-                    data-popup-2d data-popup="popup-{{classCycles.largestCycle.cycleIdentifier}}" data-container="graph-container-{{classCycles.largestCycle.cycleIdentifier}}" data-dot-var="{{classCycles.largestCycle.cycleIdentifier}}_dot">
+                    data-popup-2d data-popup="popup-{{classCycles.largestCycle.cycleIdentifier}}" data-container="graph-container-{{classCycles.largestCycle.cycleIdentifier}}" data-dot-var="{{classCycles.largestCycle.cycleIdentifier}}_dot"
+                    aria-label="Show {{classCycles.largestCycle.cycleName}} 2D Popup (2D class cycle map)">
                 Show {{classCycles.largestCycle.cycleName}} 2D Popup
             </button>
 

@@ -1251,7 +1251,7 @@ describe('class relationships to break a package cycle cell rendering', () => {
     const cell = breakCellOf(html);
     expect(cell.textContent).toContain('Request* → SortingRequest');
     expect(cell.textContent).not.toContain('MethodSorter');
-    expect(cell.querySelectorAll('br').length).toBe(1);
+    expect(cell.querySelectorAll('.rf-break-relationship').length).toBe(1);
   });
 
   it('drops entries without the structured class-relationship fields', () => {
@@ -1265,7 +1265,7 @@ describe('class relationships to break a package cycle cell rendering', () => {
     const cell = breakCellOf(html);
     expect(cell.textContent).toContain('Request* → SortingRequest');
     expect(cell.textContent).not.toContain('MethodSorter');
-    expect(cell.querySelectorAll('br').length).toBe(1);
+    expect(cell.querySelectorAll('.rf-break-relationship').length).toBe(1);
   });
 
   it('renders multiple entries on separate lines', () => {
@@ -1274,7 +1274,7 @@ describe('class relationships to break a package cycle cell rendering', () => {
       prepareReportData(reportWithBreakEntries([structuredEntry, secondEntry]))
     );
     const cell = breakCellOf(html);
-    expect(cell.querySelectorAll('br').length).toBe(2);
+    expect(cell.querySelectorAll('.rf-break-relationship').length).toBe(2);
     expect(cell.textContent).toContain('Request* → SortingRequest');
     expect(cell.textContent).toContain('MethodSorter → MethodSorters');
   });
@@ -1295,7 +1295,10 @@ describe('class relationships to break a package cycle cell rendering', () => {
     expect(cell.querySelector('[onclick]')).toBeNull();
     expect(cell.querySelectorAll('a').length).toBe(2);
     for (const element of cell.querySelectorAll('*')) {
-      expect(['A', 'BR']).toContain(element.tagName);
+      expect(['A', 'BR', 'SPAN']).toContain(element.tagName);
+      if (element.tagName === 'SPAN') {
+        expect(element.className).toBe('rf-break-relationship');
+      }
     }
     for (const anchor of cell.querySelectorAll('a')) {
       for (const attribute of anchor.attributes) {

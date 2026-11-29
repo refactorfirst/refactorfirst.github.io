@@ -123,6 +123,29 @@ describe('sortTableData', () => {
     expect(sortTableData(data, 'a', 'asc').map(r => r.a)).toEqual(['Apple', 'banana', 'cherry']);
   });
 
+  it('sorts comma-containing labels as text', () => {
+    const data = [{ a: 'Total, 3' }, { a: 'Banana' }];
+    expect(sortTableData(data, 'a', 'asc').map(row => row.a)).toEqual(['Banana', 'Total, 3']);
+  });
+
+  it('sorts the short report timestamp format chronologically', () => {
+    const data = [{ a: '2/5/17, 6:35\u202fPM' }, { a: '11/27/16, 1:46\u202fPM' }];
+    expect(sortTableData(data, 'a', 'asc')).toEqual([data[1], data[0]]);
+  });
+
+  it('sorts localized date-time strings chronologically', () => {
+    const data = [
+      { a: 'Oct 1, 2023, 10:00:00 AM' },
+      { a: 'Jan 2, 2024, 9:00:00 AM' },
+      { a: 'Jan 2, 2024, 8:00:00 AM' }
+    ];
+    expect(sortTableData(data, 'a', 'asc').map(row => row.a)).toEqual([
+      'Oct 1, 2023, 10:00:00 AM',
+      'Jan 2, 2024, 8:00:00 AM',
+      'Jan 2, 2024, 9:00:00 AM'
+    ]);
+  });
+
   it('returns the original order when no sort column is given', () => {
     const data = [{ a: 3 }, { a: 1 }, { a: 2 }];
     expect(sortTableData(data, null, 'asc')).toBe(data);

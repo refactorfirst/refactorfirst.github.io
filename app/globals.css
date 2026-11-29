@@ -248,6 +248,7 @@ body {
    loaded after the bundle CSS, so the id-qualified selector is the stable
    way to win the cascade. Report pages should fill 95% of the view. */
 main#app {
+  box-sizing: border-box;
   max-width: min(3840px, 95vw);
   margin: 0 auto;
   padding: 1rem 1.5rem 3rem;
@@ -877,6 +878,13 @@ pre {
 main#app .popup {
   background-color: var(--card-bg);
   border-color: var(--popup-border);
+}
+
+main#app .rf-widget-notice {
+  border-color: var(--popup-border);
+  border-left-color: var(--error-color);
+  background: var(--surface-color);
+  color: var(--text-color);
 }
 
 main#app .close-btn {
