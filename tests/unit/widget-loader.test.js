@@ -1,9 +1,10 @@
 // Widget readiness registry used by ReportView to coordinate CDN widgets
 // (next/script onLoad handlers + public/widgets/* module bridges).
-import { describe, it, expect, beforeEach } from 'bun:test';
+import { describe, it, expect, beforeEach, spyOn } from 'bun:test';
 import {
   onWidgetReady,
   markWidgetReady,
+  handleClassicWidgetLoad,
   isWidgetReady,
   resetWidgetRegistry,
   announceWidgetFailure,
@@ -111,17 +112,31 @@ describe('widget-loader', () => {
   });
 
   it('announces widget failures accessibly and avoids duplicate notices', () => {
-    document.body.innerHTML = '<div id="report-container"><div class="rf-report"></div></div>';
+    document.body.innerHTML = '<div data-rf-widget-status role="status" aria-live="polite"></div>';
+    const status = document.querySelector('[role="status"]');
+    expect(status.textContent).toBe('');
 
     announceWidgetFailure('chart');
     announceWidgetFailure('chart');
 
-    const notices = document.querySelectorAll('.rf-widget-notice');
+    const notices = status.querySelectorAll('.rf-widget-notice');
     expect(notices).toHaveLength(1);
-    expect(notices[0].getAttribute('role')).toBe('status');
-    expect(notices[0].getAttribute('aria-live')).toBe('polite');
     expect(notices[0].textContent).toContain('charts could not load');
     expect(notices[0].textContent).toContain('report data and tables remain available');
+  });
+
+  it('keeps a classic script failure until the runtime global exists', () => {
+    document.body.innerHTML = '<div data-rf-widget-status role="status" aria-live="polite"></div>';
+    const status = document.querySelector('[data-rf-widget-status]');
+    announceWidgetFailure('chart');
+    handleClassicWidgetLoad('chart');
+    expect(isWidgetReady('chart')).toBe(false);
+    expect(status.textContent).toContain('charts could not load');
+
+    window.Chart = function Chart() {};
+    handleClassicWidgetLoad('chart');
+    expect(isWidgetReady('chart')).toBe(true);
+    expect(status.textContent).toBe('');
   });
 
   it('removes a matching failure notice when the widget becomes ready', () => {
@@ -171,19 +186,28 @@ describe('widget-loader', () => {
   });
 
   it('settles widget waiters when a widget fails', async () => {
-    const waiting = waitForWidget('3d-force-graph', { timeoutMs: 1000 });
-    announceWidgetFailure('3d-force-graph');
-    expect(await waiting).toBe(false);
+    const timer = spyOn(globalThis, 'setTimeout').mockImplementation(() => 0);
+    try {
+      const results = [];
+      waitForWidget('3d-force-graph', { timeoutMs: 1000 }).then(result => results.push(result));
+      await Promise.resolve();
+      expect(results).toEqual([]);
+      announceWidgetFailure('3d-force-graph');
+      await Promise.resolve();
+      expect(results).toEqual([false]);
+    } finally {
+      timer.mockRestore();
+    }
   });
 
   it('replays a widget failure notice after the report is rendered', () => {
     document.body.innerHTML = '<div id="report-container"><p>Loading</p></div>';
     announceWidgetFailure('chart');
     const root = document.getElementById('report-container');
-    root.innerHTML = '<div class="rf-report"></div>';
+    root.innerHTML = '<div class="rf-report"></div><div data-rf-widget-status role="status" aria-live="polite"></div>';
 
     renderWidgetFailures(root);
 
-    expect(root.querySelector('.rf-widget-notice')).not.toBeNull();
+    expect(root.querySelector('[role="status"]').textContent).toContain('charts could not load');
   });
 });

@@ -39,7 +39,7 @@ import { renderErrorPage, logError } from '../lib/error-handler';
 import {
   announceWidgetFailure,
   isWidgetReady,
-  markWidgetReady,
+  handleClassicWidgetLoad,
   onWidgetReady,
   renderWidgetFailures
 } from '../lib/widget-loader';
@@ -82,6 +82,7 @@ export default function ReportView({
   enhanceTablesImpl = enhanceTables
 }) {
   const containerRef = useRef(null);
+  const widgetStatusRef = useRef(null);
   const searchParams = useSearchParams();
   const [attempt, setAttempt] = useState(0);
   const [payload, setPayload] = useState(null);
@@ -208,7 +209,7 @@ export default function ReportView({
           payload.template,
           prepareReportData(payload.data, tableStates)
         );
-        renderWidgetFailures(container);
+        renderWidgetFailures(widgetStatusRef.current);
         container.dataset.resolvedBranch = payload.resolvedBranch;
 
         if (payloadChanged) {
@@ -308,6 +309,7 @@ export default function ReportView({
 
   return (
     <>
+      <div ref={widgetStatusRef} data-rf-widget-status="" role="status" aria-live="polite" />
       <div ref={containerRef} id="report-container">
         <p className="loading" role="status">Loading report&hellip;</p>
       </div>
@@ -317,7 +319,8 @@ export default function ReportView({
           key={widget.name}
           src={widget.src}
           strategy="lazyOnload"
-          onLoad={() => markWidgetReady(widget.name)}
+          onLoad={() => handleClassicWidgetLoad(widget.name)}
+          onReady={() => handleClassicWidgetLoad(widget.name)}
           onError={() => announceWidgetFailure(widget.name)}
         />
       ))}

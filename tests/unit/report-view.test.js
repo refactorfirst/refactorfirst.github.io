@@ -1047,6 +1047,23 @@ describe('theme redraw regressions', () => {
     }
   });
 
+  it('keeps the current SVG and zoom controls if the redraw SVG is invalid', async () => {
+    await initWasmGraphs(data);
+    const original = document.querySelector('#classGraph svg');
+    const invalid = spyOn(window.XMLSerializer.prototype, 'serializeToString')
+      .mockImplementationOnce(() => { throw new Error('cannot serialize SVG'); });
+    const warning = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      selectTheme('dark');
+      expect(warning).toHaveBeenCalledTimes(1);
+      expect(document.querySelector('#classGraph svg')).toBe(original);
+      expect(destroyedPanZoom).not.toContain('#classGraph svg');
+    } finally {
+      invalid.mockRestore();
+      warning.mockRestore();
+    }
+  });
+
   it('renders tick labels in a theme-resolved color', () => {
     for (const mode of ['light', 'dark']) {
       installThemeRadios(mode);
@@ -1479,8 +1496,13 @@ describe('popup helpers', () => {
     document.body.appendChild(outside);
     outside.focus();
 
-    popup.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    expect(document.activeElement === close).toBe(true);
+    const tab = new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    outside.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(close);
+    expect(popup.getAttribute('role')).toBe('dialog');
+    expect(popup.getAttribute('aria-modal')).toBe('true');
   });
 
   it('does not open a stale 3D popup after it is closed while waiting for the widget', async () => {
@@ -1507,7 +1529,8 @@ describe('popup helpers', () => {
     ]) {
       chain[method] = function () { return this; };
     }
-    window.ForceGraph3D = function () { built.push(true); return chain; };
+    delete window.ForceGraph3D;
+    const trackedConstructor = function () { built.push(true); return chain; };
     window.graphlibDot = { read: () => ({ nodes: () => [], edges: () => [] }) };
     window.SpriteText = function () { return {}; };
     const request = createForceGraph('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}');
@@ -1524,7 +1547,7 @@ describe('popup helpers', () => {
     replacement.appendChild(replacementContainer);
     document.getElementById('popup-classGraph').replaceWith(replacement);
 
-    resolveWidget(() => {});
+    resolveWidget(trackedConstructor);
     await request;
 
     expect(built).toHaveLength(0);
@@ -1534,6 +1557,75 @@ describe('popup helpers', () => {
     delete window.ForceGraph3D;
     delete window.SpriteText;
     delete window.graphlibDot;
+  });
+
+  it('bounds a pending bridge promise and allows retry after the bridge becomes ready', async () => {
+    resetWidgetRegistry();
+    const timer = spyOn(globalThis, 'setTimeout');
+    const warning = spyOn(console, 'warn').mockImplementation(() => {});
+    let deadline;
+    timer.mockImplementation((callback, delay) => {
+      expect(delay).toBe(30000);
+      deadline = callback;
+      return 0;
+    });
+    let resolveWidget;
+    window.rfForceGraphReady = new Promise(resolve => { resolveWidget = resolve; });
+    const constructor = function () {
+      return new Proxy({}, { get: () => function () { return this; } });
+    };
+    window.SpriteText = function () {};
+    window.graphlibDot = { read: () => ({ nodes: () => [], edges: () => [] }) };
+    const open = () => createForceGraph('popup-classGraph', 'graph-container-classGraph', 'empty');
+    const popup = document.getElementById('popup-classGraph');
+    try {
+      const pending = open();
+      expect(deadline).toBeTypeOf('function');
+      deadline();
+      await pending;
+      expect(popup.style.display).toBe('none');
+      expect(warning).toHaveBeenCalledWith('3D force graph widget is not available');
+
+      window.ForceGraph3D = constructor;
+      window.__rfMarkWidgetReady('3d-force-graph');
+      resolveWidget(constructor);
+      await open();
+      expect(popup.style.display).toBe('block');
+    } finally {
+      hidePopup();
+      timer.mockRestore();
+      warning.mockRestore();
+      delete window.rfForceGraphReady;
+      delete window.ForceGraph3D;
+      delete window.SpriteText;
+      delete window.graphlibDot;
+      resetWidgetRegistry();
+    }
+  });
+
+  it('leaves the 3D popup closed while graphlib-dot is pending and reports its failure', async () => {
+    resetWidgetRegistry();
+    window.ForceGraph3D = () => {};
+    delete window.graphlibDot;
+    const failure = spyOn(window, '__rfAnnounceWidgetFailure');
+    const warning = spyOn(console, 'warn').mockImplementation(() => {});
+    const popup = document.getElementById('popup-classGraph');
+    try {
+      const pending = createForceGraph('popup-classGraph', 'graph-container-classGraph', 'empty');
+      await Promise.resolve();
+      expect(popup.style.display).toBe('none');
+      window.__rfAnnounceWidgetFailure('graphlib-dot');
+      failure.mockClear();
+      await pending;
+      expect(popup.style.display).toBe('none');
+      expect(failure).toHaveBeenCalledWith('graphlib-dot');
+    } finally {
+      hidePopup();
+      failure.mockRestore();
+      warning.mockRestore();
+      delete window.ForceGraph3D;
+      resetWidgetRegistry();
+    }
   });
 
   it('waits for late bridge readiness when its promise is not installed yet', async () => {
@@ -2255,6 +2347,26 @@ describe('showPopup sigma theme settings', () => {
     hidePopup();
     expect(instance.installed.labelColor).toEqual({ color: '#000000' });
     expect(instance.installed.hoverRenderer).toBe(constructed[0].defaultHoverRenderer);
+  });
+
+  it('updates the active hover accents on a system theme change', () => {
+    installRadiosAndPopup('system');
+    let onChange;
+    const media = { matches: false, addEventListener: (_, handler) => { onChange = handler; } };
+    window.matchMedia = () => media;
+    const constructed = stubSigmaStack();
+    showPopup('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}');
+    const { instance, graph } = constructed[0];
+    graph.edges = () => ['edge'];
+    graph.extremities = () => ['source', 'hovered'];
+    instance.handlers.enterNode({ node: 'hovered' });
+    expect(instance.installed.nodeReducer('hovered', {}).color).toBe(GRAPH_HOVER_ACCENTS.light.edge);
+    expect(instance.installed.edgeReducer('edge', {}).color).toBe(GRAPH_HOVER_ACCENTS.light.in);
+
+    media.matches = true;
+    onChange();
+    expect(instance.installed.nodeReducer('hovered', {}).color).toBe(GRAPH_HOVER_ACCENTS.dark.edge);
+    expect(instance.installed.edgeReducer('edge', {}).color).toBe(GRAPH_HOVER_ACCENTS.dark.in);
   });
 
   it('resolves the dark settings for the system radio when the OS prefers dark', () => {
