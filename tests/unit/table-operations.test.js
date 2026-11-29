@@ -123,6 +123,19 @@ describe('sortTableData', () => {
     expect(sortTableData(data, 'a', 'asc').map(r => r.a)).toEqual(['Apple', 'banana', 'cherry']);
   });
 
+  it('sorts localized date-time strings chronologically', () => {
+    const data = [
+      { a: 'Oct 1, 2023, 10:00:00 AM' },
+      { a: 'Jan 2, 2024, 9:00:00 AM' },
+      { a: 'Jan 2, 2024, 8:00:00 AM' }
+    ];
+    expect(sortTableData(data, 'a', 'asc').map(row => row.a)).toEqual([
+      'Oct 1, 2023, 10:00:00 AM',
+      'Jan 2, 2024, 8:00:00 AM',
+      'Jan 2, 2024, 9:00:00 AM'
+    ]);
+  });
+
   it('returns the original order when no sort column is given', () => {
     const data = [{ a: 3 }, { a: 1 }, { a: 2 }];
     expect(sortTableData(data, null, 'asc')).toBe(data);

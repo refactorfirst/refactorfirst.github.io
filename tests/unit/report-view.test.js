@@ -20,11 +20,13 @@ import {
   bindSigmaHoverHighlight,
   GRAPH_HOVER_ACCENTS,
   destroyBubbleCharts,
+  destroyPopupGraphState,
   statefulElementIds,
   stashStatefulDom,
   graftStatefulDom
 } from '../../lib/report-view.js';
 import { hierarchyToDot, packageHierarchyToDot } from '../../lib/hierarchy-dot.js';
+import { resetWidgetRegistry } from '../../lib/widget-loader.js';
 
 // Theme radios as rendered by components/theme-toggle.jsx in app/layout.jsx.
 // The palette switch itself is pure CSS; these tests only pin what the
@@ -209,6 +211,15 @@ describe('initBubbleChart', () => {
     expect(config.data.datasets[0].data[0].raw.label).toBe('Foo.java');
     expect(config.options.scales.x.title.text).toBe(`Effort to refactor ${LONG_ARROW}`);
     expect(config.options.scales.y.title.text).toBe(`Relative churn (impact) ${LONG_ARROW}`);
+  });
+
+  it('does not toggle datasets when a legend item is clicked', () => {
+    const created = [];
+    window.Chart = function (ctx, config) { created.push(config); };
+    initBubbleChart(document.getElementById('chart_GOD'), 'God Classes', { bubbles: [] });
+    const onClick = created[0].options.plugins.legend.onClick;
+    expect(onClick).toBeTypeOf('function');
+    expect(onClick()).toBeUndefined();
   });
 
   it('suffixes fallback axis titles with the long arrow too', () => {
@@ -684,6 +695,112 @@ describe('destroyBubbleCharts', () => {
   });
 });
 
+describe('destroyPopupGraphState', () => {
+  let previousWindow;
+  let previousDocument;
+  let dom;
+  let media;
+  let mediaListener;
+  let parsed;
+  let zoomed;
+  let destroyedPanZoom;
+  let rejectDot;
+  const data = {
+    classMap: { hierarchy: classHierarchy, dotThresholdExceeded: false },
+    packageMap: { hierarchy: packageHierarchy, hasEdges: true },
+    classCycles: { largestCycle: { cycleIdentifier: 'cycle_0', hierarchy: cycleHierarchy } }
+  };
+
+  beforeEach(() => {
+    previousWindow = globalThis.window;
+    previousDocument = globalThis.document;
+    dom = new JSDOM('<!doctype html><html><body></body></html>');
+    globalThis.window = dom.window;
+    globalThis.document = dom.window.document;
+    installThemeRadios('system');
+    mediaListener = null;
+    media = {
+      matches: false,
+      addEventListener(type, listener) {
+        expect(type).toBe('change');
+        mediaListener = listener;
+      }
+    };
+    window.matchMedia = () => media;
+    parsed = [];
+    zoomed = [];
+    destroyedPanZoom = [];
+    rejectDot = () => false;
+    window.Vizdom = {
+      DotParser: class {
+        parse(dot) {
+          parsed.push(dot);
+          if (rejectDot(dot)) throw new Error('invalid graph');
+          return {
+            to_directed() { return this; },
+            layout() { return this; },
+            to_svg() { return { to_string: () => '<svg xmlns="http://www.w3.org/2000/svg" width="1"></svg>' }; }
+          };
+        }
+      }
+    };
+    window.svgPanZoom = (selector, options) => {
+      zoomed.push({ svg: document.querySelector(selector), options });
+      return { destroy: () => destroyedPanZoom.push(selector) };
+    };
+    bindThemeChartRedraw();
+    mediaListener(); // Prune entries from earlier tests before reusing graph IDs.
+    document.body.insertAdjacentHTML('beforeend',
+      '<div id="classGraph"></div><div id="packageGraph"></div><div id="cycle_0"></div>');
+  });
+
+  afterEach(() => {
+    // Prune this case's graph entries before restoring the shared document.
+    document.body.innerHTML = '';
+    rejectDot = () => false;
+    mediaListener();
+    destroyPopupGraphState();
+    dom.window.close();
+    globalThis.window = previousWindow;
+    globalThis.document = previousDocument;
+  });
+
+  it('disposes every retained popup renderer and clears the registry', () => {
+    window.graphlibDot = { read: () => ({ nodes: () => [], edges: () => [] }) };
+    window.graphology = { Graph: class { nodes() { return []; } forEachNeighbor() {} setNodeAttribute() {} } };
+    const killed = [];
+    window.Sigma = function () {
+      return { on() {}, setSetting() {}, scheduleRefresh() {}, getSetting: () => undefined, kill: () => killed.push(true) };
+    };
+    document.body.innerHTML = `
+      <div class="overlay" id="overlay" style="display:none"></div>
+      <div class="popup" id="popup-classGraph" style="display:none">
+        <div id="graph-container-classGraph"></div>
+      </div>`;
+    showPopup('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}');
+    expect(killed).toHaveLength(0);
+
+    destroyPopupGraphState();
+    expect(killed).toHaveLength(1);
+    destroyPopupGraphState();
+    expect(killed).toHaveLength(1); // cleared: a second teardown must not dispose twice
+  });
+
+  it('destroys retained pan/zoom instances and clears retained graph entries', async () => {
+    await initWasmGraphs(data);
+    expect(zoomed).toHaveLength(3);
+    expect(destroyedPanZoom).toHaveLength(0);
+
+    destroyPopupGraphState();
+
+    expect(destroyedPanZoom).toHaveLength(3);
+    // Retained entries were cleared, so a theme change must not re-render.
+    parsed.length = 0;
+    mediaListener();
+    expect(parsed).toHaveLength(0);
+  });
+});
+
 describe('initDisharmonyCharts', () => {
   it('initializes one chart per disharmony with an existing canvas', () => {
     document.body.innerHTML = '<canvas id="chart_GOD"></canvas>';
@@ -731,6 +848,7 @@ describe('theme redraw regressions', () => {
   let mediaListener;
   let parsed;
   let zoomed;
+  let destroyedPanZoom;
   let rejectDot;
   const data = {
     classMap: { hierarchy: classHierarchy },
@@ -756,6 +874,7 @@ describe('theme redraw regressions', () => {
     window.matchMedia = () => media;
     parsed = [];
     zoomed = [];
+    destroyedPanZoom = [];
     rejectDot = () => false;
     window.Vizdom = {
       DotParser: class {
@@ -765,13 +884,14 @@ describe('theme redraw regressions', () => {
           return {
             to_directed() { return this; },
             layout() { return this; },
-            to_svg() { return { to_string: () => '<svg width="1"></svg>' }; }
+            to_svg() { return { to_string: () => '<svg xmlns="http://www.w3.org/2000/svg" width="1"></svg>' }; }
           };
         }
       }
     };
     window.svgPanZoom = (selector, options) => {
       zoomed.push({ svg: document.querySelector(selector), options });
+      return { destroy: () => destroyedPanZoom.push(selector) };
     };
     bindThemeChartRedraw();
     mediaListener(); // Prune entries from earlier tests before reusing graph IDs.
@@ -807,6 +927,7 @@ describe('theme redraw regressions', () => {
     expect(parsed).toEqual([darkDot(classHierarchy), darkPackageDot(packageHierarchy), darkDot(cycleHierarchy)]);
     expect(parsed[1]).toContain('fontcolor = "#9fb0c0"');
     expect(zoomed).toHaveLength(3);
+    expect(destroyedPanZoom).toHaveLength(3);
     zoomed.forEach(({ svg, options }, i) => {
       expect(svg).not.toBeNull();
       expect(svg).not.toBe(originalSvgs[i]);
@@ -817,6 +938,57 @@ describe('theme redraw regressions', () => {
     media.matches = false;
     mediaListener();
     expect(parsed).toEqual([lightDot(classHierarchy), lightPackageDot(packageHierarchy), lightDot(cycleHierarchy)]);
+    expect(destroyedPanZoom).toHaveLength(6);
+  });
+
+  it('removes unsafe SVG markup and attributes before injecting vizdom output', async () => {
+    window.Vizdom = {
+      DotParser: class {
+        parse() {
+          return {
+            to_directed() { return this; },
+            layout() { return this; },
+            to_svg() {
+              return {
+                to_string: () => '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script><g onclick="alert(1)"><a href="javascript:alert(1)"><text>x</text></a></g></svg>'
+              };
+            }
+          };
+        }
+      }
+    };
+
+    await initWasmGraphs({ classMap: { hierarchy: classHierarchy, dotThresholdExceeded: false } });
+
+    const svg = document.querySelector('#classGraph svg');
+    expect(svg.querySelector('script')).toBeNull();
+    expect(svg.querySelector('[onclick]')).toBeNull();
+    expect(svg.querySelector('a').hasAttribute('href')).toBe(false);
+  });
+
+  it('removes SMIL animation elements that could mutate sanitized SVG attributes', async () => {
+    window.Vizdom = {
+      DotParser: class {
+        parse() {
+          return {
+            to_directed() { return this; },
+            layout() { return this; },
+            to_svg() {
+              return {
+                to_string: () => '<svg xmlns="http://www.w3.org/2000/svg"><set attributeName="href" to="javascript:alert(1)"/><animate attributeName="onbegin" to="alert(1)"/><g><a href="https://example.com/"><text>x</text></a></g></svg>'
+              };
+            }
+          };
+        }
+      }
+    };
+
+    await initWasmGraphs({ classMap: { hierarchy: classHierarchy, dotThresholdExceeded: false } });
+
+    const svg = document.querySelector('#classGraph svg');
+    expect(svg.querySelector('set')).toBeNull();
+    expect(svg.querySelector('animate')).toBeNull();
+    expect(svg.querySelector('a').getAttribute('href')).toBe('https://example.com/');
   });
 
   it.each(['light', 'dark'])('honors explicit %s mode when the OS preference changes', async mode => {
@@ -872,6 +1044,19 @@ describe('theme redraw regressions', () => {
       expect(document.querySelector('#packageGraph svg')).not.toBe(previousPackageSvg);
     } finally {
       warning.mockRestore();
+    }
+  });
+
+  it('renders tick labels in a theme-resolved color', () => {
+    for (const mode of ['light', 'dark']) {
+      installThemeRadios(mode);
+      const created = [];
+      window.Chart = function (ctx, config) { created.push(config); };
+      initBubbleChart(document.getElementById('chart_GOD'), 'God Classes', { bubbles: [] });
+      for (const axisName of ['x', 'y']) {
+        expect(created[0].options.scales[axisName].ticks.color).toBeTypeOf('function');
+        expect(created[0].options.scales[axisName].ticks.color()).toBe(resolveLegendTextColor());
+      }
     }
   });
 
@@ -941,7 +1126,7 @@ describe('initWasmGraphs', () => {
                 // mirrors real vizdom: every hyperlinked node wraps in
                 // <a href=...> without a target — graphs carry several
                 to_string: () =>
-                  '<svg width="1"><a href="https://github.com/x/y/blob/main/src/A.java"><ellipse/></a>' +
+                  '<svg xmlns="http://www.w3.org/2000/svg" width="1"><a href="https://github.com/x/y/blob/main/src/A.java"><ellipse/></a>' +
                   '<a href="https://github.com/x/y/blob/main/src/B.java"><ellipse/></a></svg>'
               };
             }
@@ -996,7 +1181,7 @@ describe('initWasmGraphs', () => {
     expect(packageDot).toContain(
       'package_p1 [label="p.p1" shape=ellipse URL="https://github.com/x/y/blob/main/src/main/java/p/p1/" target="_blank"]');
     // and the inline render restores the anchor target vizdom drops
-    expect(classGraph.innerHTML).toContain('<a target="_blank" href=');
+    expect(classGraph.querySelector('a').getAttribute('target')).toBe('_blank');
   });
 
   it('renders the package graph with dark edge labels while the dark palette is active', async () => {
@@ -1035,8 +1220,8 @@ describe('initWasmGraphs', () => {
     await initWasmGraphs({ classMap: { hierarchy: classHierarchy, dotThresholdExceeded: false } });
     expect(captured).toEqual([darkDot(classHierarchy)]);
     expect(captured[0]).toContain('fontcolor = "#9fb0c0"');
-    expect(graph.innerHTML).toContain('<a target="_blank" href=');
-    expect(graph.innerHTML).toContain('<svg class="fullscreen-svg" width="1">');
+    expect(graph.querySelector('a').getAttribute('target')).toBe('_blank');
+    expect(graph.querySelector('svg').classList.contains('fullscreen-svg')).toBe(true);
   });
 
   it('re-synthesizes graphs with fresh label colors when a theme radio changes', async () => {
@@ -1132,7 +1317,7 @@ describe('initWasmGraphs', () => {
     const legacyDot = 'strict digraph legacy { A; B; A -> B [ label = "1" weight = "1" ]; }';
     await initWasmGraphs({ classMap: { dot: legacyDot, dotThresholdExceeded: false } });
     expect(captured).toEqual([legacyDot]);
-    expect(graph.innerHTML).toContain('<svg class="fullscreen-svg" width="1">');
+    expect(graph.querySelector('svg').classList.contains('fullscreen-svg')).toBe(true);
   });
 
   it('retains the legacy dot so theme redraws re-render it verbatim', async () => {
@@ -1202,9 +1387,12 @@ describe('initWasmGraphs', () => {
 describe('popup helpers', () => {
   beforeEach(() => {
     document.body.innerHTML = `
+      <button id="open-popup">Open</button>
       <div class="overlay" id="overlay" style="display:none"></div>
       <div class="popup" id="popup-classGraph" style="display:none">
+        <button type="button" class="close-btn">Close</button>
         <div id="graph-container-classGraph"></div>
+        <button type="button" id="popup-last">Last</button>
       </div>`;
   });
 
@@ -1222,6 +1410,157 @@ describe('popup helpers', () => {
     expect(document.getElementById('popup-classGraph').style.display).toBe('none');
     expect(document.getElementById('graph-container-classGraph').innerHTML).toBe('');
   });
+
+  it('disposes the Sigma instance and returns focus to the popup trigger', () => {
+    window.graphlibDot = { read: () => ({ nodes: () => [], edges: () => [] }) };
+    window.graphology = {
+      Graph: class {
+        nodes() { return []; }
+        forEachNeighbor() {}
+        setNodeAttribute() {}
+      }
+    };
+    let killed = 0;
+    const instance = {
+      on() {},
+      setSetting() {},
+      scheduleRefresh() {},
+      getSetting() { return undefined; },
+      kill() { killed++; }
+    };
+    window.Sigma = function () { return instance; };
+
+    const trigger = document.getElementById('open-popup');
+    trigger.focus();
+    showPopup('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}', trigger);
+    hidePopup();
+
+    expect(killed).toBe(1);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('moves focus into the popup and traps Tab at both ends', () => {
+    const trigger = document.getElementById('open-popup');
+    const close = document.querySelector('.close-btn');
+    const last = document.getElementById('popup-last');
+    trigger.focus();
+    showPopup('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}', trigger);
+
+    expect(document.activeElement).toBe(close);
+    close.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(last);
+    last.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(close);
+  });
+
+  it('ignores disabled and hidden controls when trapping Tab from outside the popup', () => {
+    const popup = document.getElementById('popup-classGraph');
+    const trigger = document.getElementById('open-popup');
+    const close = document.querySelector('.close-btn');
+    const disabledFirst = document.createElement('button');
+    disabledFirst.type = 'button';
+    disabledFirst.disabled = true;
+    disabledFirst.textContent = 'Disabled';
+    popup.insertBefore(disabledFirst, close);
+
+    const hiddenFirst = document.createElement('button');
+    hiddenFirst.type = 'button';
+    hiddenFirst.hidden = true;
+    hiddenFirst.textContent = 'Hidden';
+    popup.insertBefore(hiddenFirst, close);
+
+    trigger.focus();
+    showPopup('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}', trigger);
+    expect(document.activeElement).toBe(close);
+
+    const outside = document.createElement('button');
+    outside.type = 'button';
+    outside.textContent = 'Outside';
+    document.body.appendChild(outside);
+    outside.focus();
+
+    popup.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(close);
+  });
+
+  it('does not open a stale 3D popup after it is closed while waiting for the widget', async () => {
+    let resolveWidget;
+    window.rfForceGraphReady = new Promise(resolve => { resolveWidget = resolve; });
+    const request = createForceGraph('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}');
+
+    expect(document.getElementById('popup-classGraph').style.display).toBe('none');
+    hidePopup();
+    resolveWidget(() => {});
+    await request;
+    expect(document.getElementById('popup-classGraph').style.display).toBe('none');
+  });
+
+  it('does not open a 3D popup on a replacement container after its markup is replaced mid-wait', async () => {
+    let resolveWidget;
+    window.rfForceGraphReady = new Promise(resolve => { resolveWidget = resolve; });
+    const built = [];
+    const chain = {};
+    for (const method of [
+      'graphData', 'nodeLabel', 'width', 'height', 'nodeThreeObject', 'linkColor',
+      'linkWidth', 'linkDirectionalParticles', 'linkDirectionalParticleWidth',
+      'onNodeHover', 'onLinkHover'
+    ]) {
+      chain[method] = function () { return this; };
+    }
+    window.ForceGraph3D = function () { built.push(true); return chain; };
+    window.graphlibDot = { read: () => ({ nodes: () => [], edges: () => [] }) };
+    window.SpriteText = function () { return {}; };
+    const request = createForceGraph('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}');
+
+    // The initiating report's popup markup is swapped for a fresh same-named
+    // container while the 3D widget promise is still pending: the open must
+    // keep the initiating identity and must not resolve onto the replacement.
+    const replacement = document.createElement('div');
+    replacement.className = 'popup';
+    replacement.id = 'popup-classGraph';
+    replacement.style.display = 'none';
+    const replacementContainer = document.createElement('div');
+    replacementContainer.id = 'graph-container-classGraph';
+    replacement.appendChild(replacementContainer);
+    document.getElementById('popup-classGraph').replaceWith(replacement);
+
+    resolveWidget(() => {});
+    await request;
+
+    expect(built).toHaveLength(0);
+    expect(document.getElementById('overlay').style.display).toBe('none');
+    expect(document.getElementById('popup-classGraph').style.display).toBe('none');
+    delete window.rfForceGraphReady;
+    delete window.ForceGraph3D;
+    delete window.SpriteText;
+    delete window.graphlibDot;
+  });
+
+  it('waits for late bridge readiness when its promise is not installed yet', async () => {
+    resetWidgetRegistry();
+    delete window.ForceGraph3D;
+    delete window.rfForceGraphReady;
+    window.SpriteText = function () { return {}; };
+    window.graphlibDot = { read: () => ({ nodes: () => [], edges: () => [] }) };
+    const chain = {};
+    for (const method of [
+      'graphData', 'nodeLabel', 'width', 'height', 'nodeThreeObject', 'linkColor',
+      'linkWidth', 'linkDirectionalParticles', 'linkDirectionalParticleWidth',
+      'onNodeHover', 'onLinkHover'
+    ]) {
+      chain[method] = function () { return this; };
+    }
+
+    const request = createForceGraph('popup-classGraph', 'graph-container-classGraph', 'empty');
+    expect(document.getElementById('popup-classGraph').style.display).toBe('none');
+    window.ForceGraph3D = function () { return chain; };
+    window.__rfMarkWidgetReady('3d-force-graph');
+    await request;
+
+    expect(document.getElementById('popup-classGraph').style.display).toBe('block');
+    hidePopup();
+    resetWidgetRegistry();
+  });
 });
 
 // DOT-graph hover highlights (vizdom SVGs): mousing over an edge emphasizes
@@ -1235,7 +1574,7 @@ describe('graph hover highlights', () => {
   // <title> with the DOT node ids, curves as stroke paths, arrowheads as
   // polygons, node shapes as ellipses inside <a> wrappers.
   const HOVER_SVG = ''
-    + '<svg width="1">'
+    + '<svg xmlns="http://www.w3.org/2000/svg" width="1">'
     + '<g class="graph" id="graph-0"><title>G</title><g id="a-graph-0">'
     + '<a title="G"><rect id="graph-bg" fill="transparent" stroke="transparent"/></a></g></g>'
     + '<g class="cluster" id="cluster-0"><title>c</title><g id="a-cluster-0">'
@@ -1461,6 +1800,7 @@ describe('popup cluster filtering (packages are noise)', () => {
       return {};
     };
     const capturedData = [];
+    let nodeLabel;
     const chain = {};
     for (const method of [
       'graphData', 'nodeLabel', 'width', 'height', 'nodeThreeObject', 'linkColor',
@@ -1469,6 +1809,7 @@ describe('popup cluster filtering (packages are noise)', () => {
     ]) {
       chain[method] = function (arg) {
         if (method === 'graphData') capturedData.push(arg);
+        if (method === 'nodeLabel') nodeLabel = arg;
         return this;
       };
     }
@@ -1490,6 +1831,87 @@ describe('popup cluster filtering (packages are noise)', () => {
       {source: 'Alpha', target: 'Beta', color: 'red', weight: 2, sourceNode: alpha, targetNode: beta},
       {source: 'cluster_worker', target: 'Beta', color: 'blue', weight: 7, sourceNode: worker, targetNode: beta}
     ]);
+    expect(nodeLabel).toBeTypeOf('function');
+    const hostileLabel = '<img src=x onerror=alert(1)>';
+    const labelElement = nodeLabel({ label: hostileLabel });
+    expect(labelElement.textContent).toBe(hostileLabel);
+    expect(labelElement.querySelector('img')).toBeNull();
+  });
+
+  it('lays out a deep graph without recursive stack growth', () => {
+    const count = 6000;
+    const nodes = Array.from({ length: count }, (_, i) => `Node${i}`);
+    const edges = Array.from({ length: count - 1 }, (_, i) => ({ v: nodes[i], w: nodes[i + 1] }));
+    window.graphlibDot = {
+      read: () => ({
+        nodes: () => nodes,
+        children: () => [],
+        node: () => ({}),
+        edges: () => edges,
+        edge: () => ({})
+      })
+    };
+    window.graphology = {
+      Graph: class {
+        adjacency = new Map(nodes.map(node => [node, []]));
+        nodes() { return nodes; }
+        addNode() {}
+        addEdge(source, target) {
+          this.adjacency.get(source).push(target);
+          this.adjacency.get(target).push(source);
+        }
+        forEachNeighbor(node, callback) {
+          this.adjacency.get(node).forEach(callback);
+        }
+        setNodeAttribute() {}
+      }
+    };
+    window.Sigma = function () { return { on() {}, setSetting() {} }; };
+
+    expect(() => showPopup('popup-classGraph', 'graph-container-classGraph', 'deep')).not.toThrow();
+  });
+
+  it('preserves the recursive depth-first layer order for cross edges', () => {
+    const nodes = ['Root', 'First', 'Second'];
+    const edges = [
+      { v: 'Root', w: 'First' },
+      { v: 'Root', w: 'Second' },
+      { v: 'First', w: 'Second' }
+    ];
+    const positions = new Map();
+    window.graphlibDot = {
+      read: () => ({
+        nodes: () => nodes,
+        children: () => [],
+        node: () => ({}),
+        edges: () => edges,
+        edge: () => ({})
+      })
+    };
+    window.graphology = {
+      Graph: class {
+        adjacency = new Map(nodes.map(node => [node, []]));
+        addNode() {}
+        addEdge(source, target) {
+          this.adjacency.get(source).push(target);
+          this.adjacency.get(target).push(source);
+        }
+        nodes() { return nodes; }
+        forEachNeighbor(node, callback) {
+          this.adjacency.get(node).forEach(callback);
+        }
+        setNodeAttribute(node, key, value) {
+          positions.set(`${node}:${key}`, value);
+        }
+      }
+    };
+    window.Sigma = function () { return { on() {}, setSetting() {} }; };
+
+    showPopup('popup-classGraph', 'graph-container-classGraph', 'cross-edge');
+
+    expect(positions.get('Root:y')).toBeCloseTo(0);
+    expect(positions.get('First:y')).toBe(-100);
+    expect(positions.get('Second:y')).toBe(-200);
   });
 });
 
@@ -1784,11 +2206,17 @@ describe('showPopup sigma theme settings', () => {
           handlers: {},
           installed: {},
           scheduledRefreshes: 0,
+          getSetting(key) {
+            if (key === 'labelColor') return { color: '#000000' };
+            if (key === 'hoverRenderer') return entry.defaultHoverRenderer;
+            return undefined;
+          },
           on(event, handler) { this.handlers[event] = handler; },
           setSetting(key, value) { this.installed[key] = value; },
           scheduleRefresh() { this.scheduledRefreshes += 1; }
         }
       };
+      entry.defaultHoverRenderer = () => {};
       constructed.push(entry);
       return entry.instance;
     };
@@ -1801,22 +2229,39 @@ describe('showPopup sigma theme settings', () => {
     showPopup('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}');
     expect(constructed.length).toBe(1);
     expect(constructed[0].settings).toBeUndefined();
+    expect(constructed[0].instance.installed.labelColor).toEqual({ color: '#000000' });
   });
 
   it('passes the dark legend text color and a hover renderer in dark mode', () => {
     installRadiosAndPopup('dark');
     const constructed = stubSigmaStack();
     showPopup('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}');
-    const settings = constructed[0].settings;
+    const settings = constructed[0].instance.installed;
     expect(settings.labelColor.color).toBe('#9fb0c0');
     expect(typeof settings.hoverRenderer).toBe('function');
+  });
+
+  it('updates and restores the sigma palette settings while the popup is open', () => {
+    installRadiosAndPopup('light');
+    const constructed = stubSigmaStack();
+    showPopup('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}');
+    const instance = constructed[0].instance;
+    const dark = document.getElementById('rf-theme-dark');
+    dark.checked = true;
+    dark.dispatchEvent(new window.Event('change', { bubbles: true }));
+    expect(instance.installed.labelColor).toEqual({ color: '#9fb0c0' });
+    expect(typeof instance.installed.hoverRenderer).toBe('function');
+
+    hidePopup();
+    expect(instance.installed.labelColor).toEqual({ color: '#000000' });
+    expect(instance.installed.hoverRenderer).toBe(constructed[0].defaultHoverRenderer);
   });
 
   it('resolves the dark settings for the system radio when the OS prefers dark', () => {
     installRadiosAndPopup('system', true);
     const constructed = stubSigmaStack();
     showPopup('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}');
-    expect(constructed[0].settings.labelColor.color).toBe('#9fb0c0');
+    expect(constructed[0].instance.installed.labelColor.color).toBe('#9fb0c0');
   });
 
   it('draws the hover box in the dark popup surface with light label text', () => {
@@ -1829,7 +2274,7 @@ describe('showPopup sigma theme settings', () => {
       labelSize: 14,
       labelFont: 'Arial',
       labelWeight: 'normal',
-      ...constructed[0].settings
+      ...constructed[0].instance.installed
     };
 
     const fills = [];
@@ -2228,6 +2673,8 @@ describe('report section menu links', () => {
     const target = document.getElementById('GOD');
     expect(document.activeElement).toBe(target);
     expect(target.getAttribute('tabindex')).toBe('-1');
+    target.blur();
+    expect(target.hasAttribute('tabindex')).toBe(false);
   });
 
   it('scrolls again when the link is clicked while its hash is already current', () => {
@@ -2402,7 +2849,7 @@ describe('enhanceReport', () => {
           return {
             to_directed: () => ({
               layout: () => ({
-                to_svg: () => ({ to_string: () => '<svg><g/></svg>' })
+                to_svg: () => ({ to_string: () => '<svg xmlns="http://www.w3.org/2000/svg"><g/></svg>' })
               })
             })
           };

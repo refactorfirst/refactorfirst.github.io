@@ -5,7 +5,10 @@ import {
   onWidgetReady,
   markWidgetReady,
   isWidgetReady,
-  resetWidgetRegistry
+  resetWidgetRegistry,
+  announceWidgetFailure,
+  waitForWidget,
+  renderWidgetFailures
 } from '../../lib/widget-loader.js';
 
 describe('widget-loader', () => {
@@ -105,5 +108,82 @@ describe('widget-loader', () => {
     markWidgetReady('Chart');
     resetWidgetRegistry();
     expect(isWidgetReady('Chart')).toBe(false);
+  });
+
+  it('announces widget failures accessibly and avoids duplicate notices', () => {
+    document.body.innerHTML = '<div id="report-container"><div class="rf-report"></div></div>';
+
+    announceWidgetFailure('chart');
+    announceWidgetFailure('chart');
+
+    const notices = document.querySelectorAll('.rf-widget-notice');
+    expect(notices).toHaveLength(1);
+    expect(notices[0].getAttribute('role')).toBe('status');
+    expect(notices[0].getAttribute('aria-live')).toBe('polite');
+    expect(notices[0].textContent).toContain('charts could not load');
+    expect(notices[0].textContent).toContain('report data and tables remain available');
+  });
+
+  it('removes a matching failure notice when the widget becomes ready', () => {
+    document.body.innerHTML = '<div id="report-container"><div class="rf-report">'
+      + '<p data-rf-widget-notice="chart">chart failed</p>'
+      + '<p data-rf-widget-notice="vizdom">vizdom failed</p>'
+      + '</div></div>';
+
+    announceWidgetFailure('chart');
+    markWidgetReady('Chart');
+
+    expect(document.querySelector('[data-rf-widget-notice="chart"]')).toBeNull();
+    expect(document.querySelector('[data-rf-widget-notice="vizdom"]')).not.toBeNull();
+  });
+
+  it('keeps readiness callbacks alive across a recorded failure', () => {
+    const calls = [];
+    const unsubscribe = onWidgetReady('chart', () => calls.push('ready'));
+
+    announceWidgetFailure('chart');
+    expect(calls).toEqual([]);
+
+    markWidgetReady('chart');
+    expect(calls).toEqual(['ready']);
+    unsubscribe();
+  });
+
+  it('fires a ready callback when registration occurs while the widget is in a failed state', () => {
+    const calls = [];
+    announceWidgetFailure('chart');
+
+    const unsubscribe = onWidgetReady('chart', () => calls.push('recovered'));
+    expect(calls).toEqual([]);
+
+    markWidgetReady('chart');
+    expect(calls).toEqual(['recovered']);
+    unsubscribe();
+  });
+
+  it('still fires a ready callback when a failed widget is already materialized', () => {
+    const calls = [];
+    announceWidgetFailure('chart');
+    window.Chart = function Chart() {};
+
+    onWidgetReady('chart', () => calls.push('ready'));
+    expect(calls).toEqual(['ready']);
+  });
+
+  it('settles widget waiters when a widget fails', async () => {
+    const waiting = waitForWidget('3d-force-graph', { timeoutMs: 1000 });
+    announceWidgetFailure('3d-force-graph');
+    expect(await waiting).toBe(false);
+  });
+
+  it('replays a widget failure notice after the report is rendered', () => {
+    document.body.innerHTML = '<div id="report-container"><p>Loading</p></div>';
+    announceWidgetFailure('chart');
+    const root = document.getElementById('report-container');
+    root.innerHTML = '<div class="rf-report"></div>';
+
+    renderWidgetFailures(root);
+
+    expect(root.querySelector('.rf-widget-notice')).not.toBeNull();
   });
 });

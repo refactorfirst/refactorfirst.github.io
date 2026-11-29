@@ -136,7 +136,7 @@ describe('ReportView', () => {
             to_directed: () => ({
               layout: () => ({
                 to_svg: () => ({
-                  to_string: () => { renderedSvgs.push(true); return '<svg><g/></svg>'; }
+                  to_string: () => { renderedSvgs.push(true); return '<svg xmlns="http://www.w3.org/2000/svg"><g/></svg>'; }
                 })
               })
             })
@@ -162,7 +162,7 @@ describe('ReportView', () => {
             to_directed: () => ({
               layout: () => ({
                 to_svg: () => ({
-                  to_string: () => { renderedSvgs.push(true); return '<svg version="1.1"><g/></svg>'; }
+                  to_string: () => { renderedSvgs.push(true); return '<svg xmlns="http://www.w3.org/2000/svg" version="1.1"><g/></svg>'; }
                 })
               })
             })
@@ -432,7 +432,7 @@ describe('progressive widget enhancement', () => {
             to_directed: () => ({
               layout: () => ({
                 to_svg: () => ({
-                  to_string: () => { renderedSvgs.push(true); return '<svg><g/></svg>'; }
+                  to_string: () => { renderedSvgs.push(true); return '<svg xmlns="http://www.w3.org/2000/svg"><g/></svg>'; }
                 })
               })
             })
@@ -463,7 +463,7 @@ describe('progressive widget enhancement', () => {
             to_directed: () => ({
               layout: () => ({
                 to_svg: () => ({
-                  to_string: () => { renderedSvgs.push(true); return '<svg><g/></svg>'; }
+                  to_string: () => { renderedSvgs.push(true); return '<svg xmlns="http://www.w3.org/2000/svg"><g/></svg>'; }
                 })
               })
             })
@@ -776,7 +776,7 @@ describe('enhanced report tables: stateful widgets survive interactions', () => 
           return {
             to_directed: () => ({
               layout: () => ({
-                to_svg: () => ({ to_string: () => '<svg class="fullscreen-svg"><g/></svg>' })
+                to_svg: () => ({ to_string: () => '<svg xmlns="http://www.w3.org/2000/svg" class="fullscreen-svg"><g/></svg>' })
               })
             })
           };
@@ -906,6 +906,24 @@ describe('enhanced report tables: stateful widgets survive interactions', () => 
     // go away with the unmounted container.
     utils.unmount();
     expect(instances.every(c => c.destroyed)).toBe(true);
+  });
+
+  test('unmounting the report disposes its live popup renderers', async () => {
+    window.graphlibDot = { read: () => ({ nodes: () => [], edges: () => [] }) };
+    window.graphology = { Graph: class { nodes() { return []; } forEachNeighbor() {} setNodeAttribute() {} } };
+    const killed = [];
+    window.Sigma = function () {
+      return { on() {}, setSetting() {}, scheduleRefresh() {}, getSetting: () => undefined, kill: () => killed.push(true) };
+    };
+    respondJsonFor(sampleJson);
+    const utils = await renderReport();
+    window.showPopup('popup-classGraph', 'graph-container-classGraph', 'strict digraph G {}');
+    expect(killed).toHaveLength(0);
+
+    // The fetch effect's cleanup releases the report's popup graph state
+    // alongside the aborted request when the report unmounts.
+    utils.unmount();
+    expect(killed).toHaveLength(1);
   });
 
   test('a refetch destroys the previous charts up front, even if it never delivers a payload', async () => {

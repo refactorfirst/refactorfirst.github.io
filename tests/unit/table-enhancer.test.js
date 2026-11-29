@@ -507,6 +507,30 @@ describe('copy cell content', () => {
     expect(copied).toEqual([{ ok: true, text: 'Class0 → Target0' }]);
   });
 
+  it('copies text between adjacent markup elements with a separating space', async () => {
+    navigator.clipboard = { writeText: mock(() => Promise.resolve()) };
+    setup();
+    const cell = root.querySelector('tbody td');
+    cell.innerHTML = '<span>Class</span><strong>Target</strong>';
+    cell.click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Class Target');
+  });
+
+  it('does not copy or intercept keyboard activation of a nested link', async () => {
+    navigator.clipboard = { writeText: mock(() => Promise.resolve()) };
+    setup();
+    const cell = root.querySelector('tbody td');
+    cell.innerHTML = '<a href="#target">Open source</a>';
+    const link = cell.querySelector('a');
+
+    link.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    link.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+  });
+
   it('copies on Enter and Space keydown', async () => {
     navigator.clipboard = { writeText: mock(() => Promise.resolve()) };
     setup();
