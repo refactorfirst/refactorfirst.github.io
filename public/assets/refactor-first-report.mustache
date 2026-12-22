@@ -453,7 +453,7 @@
 
     <!-- Class Relationships To Remove Table -->
     {{#classRelationshipsToRemove.hasRelationships}}
-        <h2 id="CLASSEDGES" class="rf-text-center">Class Relationship Removal Priority</h2>
+        <h2 id="CLASSEDGES" class="rf-text-center rf-kind-cycle"><span class="rf-heading-marks" aria-hidden="true"><svg class="rf-mark" aria-hidden="true" focusable="false"><use href="#rf-icon-ring"/></svg></span>Class Relationship Removal Priority</h2>
         <h3 class="rf-text-center">Refactor Starting with Priority 1</h3>
         <div class="rf-text-center">
             Current Class Cycle Count: {{classRelationshipsToRemove.cycleCount}}<br>
@@ -566,7 +566,7 @@
 
     <!-- Package Relationships To Remove Table -->
     {{#packageRelationshipsToRemove.hasRelationships}}
-        <h2 id="PACKAGEEDGES" class="rf-text-center">Package Relationship Removal Priority</h2>
+        <h2 id="PACKAGEEDGES" class="rf-text-center rf-kind-cycle"><span class="rf-heading-marks" aria-hidden="true"><svg class="rf-mark" aria-hidden="true" focusable="false"><use href="#rf-icon-ring"/></svg></span>Package Relationship Removal Priority</h2>
         <h3 class="rf-text-center">Refactor Starting with Priority 1</h3>
         <div class="rf-text-center">
             Current Package Cycle Count: {{packageRelationshipsToRemove.cycleCount}}<br>
@@ -703,7 +703,7 @@
                 {{#table.rows}}
                     <tr>
                         {{#cells}}
-                            <td class="rf-text-{{align}}">{{{content}}}</td>
+                            <td class="rf-text-{{align}}">{{#countFar}}<span class="rf-limit-far">{{{content}}}</span>{{/countFar}}{{^countFar}}{{#countNear}}<span class="rf-limit-near">{{{content}}}</span>{{/countNear}}{{^countNear}}{{{content}}}{{/countNear}}{{/countFar}}</td>
                         {{/cells}}
                     </tr>
                 {{/table.rows}}
@@ -727,7 +727,7 @@
 
     <!-- Cycles Summary Table & Cycle Map -->
     {{#classCycles.hasCycles}}
-        <h2 id="CYCLES" class="rf-text-center">Class Cycles</h2>
+        <h2 id="CYCLES" class="rf-text-center rf-kind-cycle"><span class="rf-heading-marks" aria-hidden="true"><svg class="rf-mark" aria-hidden="true" focusable="false"><use href="#rf-icon-ring"/></svg></span>Class Cycles</h2>
         <h3 class="rf-text-center">Class Cycles by the numbers:</h3>
         <div class="rf-text-center rf-table-block">
             {{#classCycles.summaryUi.enhanced}}

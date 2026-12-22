@@ -2668,6 +2668,30 @@ describe('bindPopupHandlers (template uses data attributes, no inline handlers)'
     expect(document.querySelector('[data-rf-widget-notice]')).not.toBeNull();
   });
 
+  it('supersedes a pending 3D request when a later graph click has no DOT', async () => {
+    let resolveWidget;
+    window.rfForceGraphReady = new Promise(resolve => { resolveWidget = resolve; });
+    const pending = createForceGraph(
+      'popup-classGraph',
+      'graph-container-classGraph',
+      'strict digraph G {}'
+    );
+
+    delete window.classGraph_dot;
+    bindPopupHandlers(document.getElementById('app'));
+    document.querySelector('[data-popup-3d]').click();
+
+    window.ForceGraph3D = function () {
+      return new Proxy({}, { get: () => function () { return this; } });
+    };
+    window.graphlibDot = { read: () => ({ nodes: () => [], edges: () => [] }) };
+    window.SpriteText = function () {};
+    resolveWidget(window.ForceGraph3D);
+    await pending;
+
+    expect(document.getElementById('popup-classGraph').style.display).toBe('none');
+  });
+
   it('does not throw when buttons reference unknown popups', () => {
     document.body.innerHTML = '<main id="app"><button type="button" data-popup-2d data-popup="missing" data-container="missing" data-dot-var="nope">x</button></main>';
     bindPopupHandlers(document.getElementById('app'));

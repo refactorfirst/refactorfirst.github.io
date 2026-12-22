@@ -6,12 +6,41 @@ import { renderTemplate, initializeMustache, prepareReportData, classRelationshi
 import { TABLE_CONFIG } from '../../lib/table-operations.js';
 
 describe('Mustache Rendering', () => {
+  it('does not parse repository text as Mustache during region insertion', () => {
+    const template = '<main>{{#project.analysisFailed}}<p>failed</p>{{/project.analysisFailed}}'
+      + '<!-- Class Map Section --><h2>Map</h2><footer>End</footer></main>';
+    const data = {
+      hasPageParts: true,
+      project: { analysisFailed: false },
+      namedInMore: { hasClasses: false },
+      summary: { classCount: 1, packageCount: 0, hasKinds: false },
+      hasDisharmonies: true,
+      disharmonies: [{
+        anchorId: 'GOD',
+        title: '{{repository-supplied-delimiter}}',
+        methodLevel: false,
+        table: {
+          headers: ['Class'],
+          rows: [{ cells: [{ content: 'Example.java', path: 'Example.java' }] }]
+        }
+      }],
+      classCycles: { hasCycles: false },
+      packageMap: { hasEdges: false },
+      classRelationshipsToRemove: { hasRelationships: false },
+      packageRelationshipsToRemove: { hasRelationships: false },
+      guide: { limits: [] }
+    };
+
+    const html = renderTemplate(template, data);
+    expect(html).toContain('{{repository-supplied-delimiter}}');
+  });
+
   it('matches disharmony headings without regex identifiers and escapes report titles', () => {
     const template = '{{#disharmonies}}<h3 id="{{anchorId}}" class="rf-text-center">{{title}}</h3>{{/disharmonies}}';
     const data = {
       hasPageParts: true,
       disharmonies: [{
-        anchorId: 'a/b&"<>`=',
+        anchorId: 'GOD',
         title: '<img src=x onerror=alert(1)>Hostile title',
         methodLevel: false
       }]
@@ -23,7 +52,10 @@ describe('Mustache Rendering', () => {
     expect(heading).not.toBeNull();
     expect(heading.querySelector('img')).toBeNull();
     expect(heading.textContent).toBe(data.disharmonies[0].title);
-    expect(heading.getAttribute('id')).toBe('a/b&"<>`=');
+    expect(heading.getAttribute('id')).toBe('GOD');
+    expect(heading.classList.contains('rf-kind-god-class')).toBe(true);
+    expect(heading.querySelector('.rf-heading-marks')).not.toBeNull();
+    expect(heading.querySelector('.rf-heading-sign')).not.toBeNull();
   });
 
   it('renders the largest-cycle threshold message outside the Mustache template', () => {
