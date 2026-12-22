@@ -18,8 +18,11 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
   webServer: {
-    command:
-      'NEXT_PUBLIC_BASE_PATH=/preview bun run build && python3 scripts/serve-out.py out 8004 preview',
+    command: 'bun run build && python3 scripts/serve-out.py out 8004 preview',
+    env: {
+      ...process.env,
+      NEXT_PUBLIC_BASE_PATH: '/preview',
+    },
     port: 8004,
     timeout: 300 * 1000,
   },

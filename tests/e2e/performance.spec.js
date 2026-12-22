@@ -137,6 +137,16 @@ test('190KB guard stays exact when load is delayed past linked-route prefetches'
   // downloaded, making the miscount window deterministic everywhere.
   let noteForeignChunk;
   const foreignChunkDownloaded = new Promise(resolve => { noteForeignChunk = resolve; });
+  await page.route('**/__foreign-prefetch.js', async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/javascript',
+      body: 'globalThis.__foreignPrefetch = true;',
+    });
+  });
+  await page.addInitScript(() => {
+    void fetch('/__foreign-prefetch.js');
+  });
   await page.route('**/assets/logo.png', async route => {
     // Fallback so a prefetch-less future still navigates; the assertion
     // below then fails with a clear zero instead of a timeout.
