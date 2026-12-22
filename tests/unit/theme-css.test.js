@@ -446,12 +446,35 @@ describe('popup close button', () => {
   }
 });
 
+describe('report finding-kind palette', () => {
+  const kindTokens = [
+    '--kind-cycle', '--kind-god-class', '--kind-brain-class',
+    '--kind-brain-method', '--kind-feature-envy', '--kind-coupling',
+    '--kind-other-smell'
+  ];
+
+  for (const [name, palette] of [['light', lightPalette], ['dark', darkPalette]]) {
+    it(`keeps every kind mark perceivable against the ${name} page`, () => {
+      for (const token of kindTokens) {
+        expect(contrastOf(palette, token, '--bg-color')).toBeGreaterThanOrEqual(3);
+      }
+      expect(contrastOf(palette, '--flag-outline', '--bg-color')).toBeGreaterThanOrEqual(3);
+    });
+
+    it(`keeps slogan and limit text readable in the ${name} palette`, () => {
+      for (const token of ['--slogan-color', '--limit-far', '--limit-near']) {
+        expect(contrastOf(palette, token, '--bg-color')).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+});
+
 describe('toggle styles', () => {
   it('the toggle renders icon pills over appearance-none radios', () => {
     expect(rules.get('.theme-toggle')).toMatch(/display:\s*flex/);
     expect(rules.get('.theme-option-input')).toMatch(/appearance:\s*none/);
     expect(rules.get('.theme-option-input')).toMatch(/position:\s*absolute/);
-    expect(rules.get('.theme-option-input:checked')).toMatch(/background:\s*var\(--brand-color\)/);
+    expect(rules.get('.theme-option-input:checked')).toMatch(/background:\s*var\(--brand-accent\)/);
     expect(rules.get('.theme-option-input:checked + .theme-option-icon'))
       .toMatch(/color:\s*var\(--on-accent-color\)/);
   });

@@ -6,6 +6,49 @@ import { renderTemplate, initializeMustache, prepareReportData, classRelationshi
 import { TABLE_CONFIG } from '../../lib/table-operations.js';
 
 describe('Mustache Rendering', () => {
+  it('matches disharmony headings without regex identifiers and escapes report titles', () => {
+    const template = '{{#disharmonies}}<h3 id="{{anchorId}}" class="rf-text-center">{{title}}</h3>{{/disharmonies}}';
+    const data = {
+      hasPageParts: true,
+      disharmonies: [{
+        anchorId: 'a/b&"<>`=',
+        title: '<img src=x onerror=alert(1)>Hostile title',
+        methodLevel: false
+      }]
+    };
+
+    expect(() => renderTemplate(template, data)).not.toThrow();
+    const doc = new JSDOM(renderTemplate(template, data)).window.document;
+    const heading = doc.querySelector('h3');
+    expect(heading).not.toBeNull();
+    expect(heading.querySelector('img')).toBeNull();
+    expect(heading.textContent).toBe(data.disharmonies[0].title);
+    expect(heading.getAttribute('id')).toBe('a/b&"<>`=');
+  });
+
+  it('renders the largest-cycle threshold message outside the Mustache template', () => {
+    const template = '<div class="cycle-report">'
+      + '<div id="{{classCycles.largestCycle.cycleIdentifier}}"><span>Graph</span></div>'
+      + '<p>Report tail</p></div>';
+    const data = {
+      classCycles: {
+        largestCycle: {
+          cycleIdentifier: 'cycle/a&',
+          dotThresholdExceeded: true
+        }
+      }
+    };
+    const html = renderTemplate(template, data);
+    const doc = new JSDOM(html).window.document;
+    const cycleElement = [...doc.querySelectorAll('[id]')]
+      .find(element => element.getAttribute('id') === 'cycle/a&');
+    expect(cycleElement).toBeUndefined();
+    expect(doc.querySelector('.cycle-report')).not.toBeNull();
+    expect(doc.querySelector('.cycle-report p')?.textContent).toBe('Report tail');
+    expect(doc.querySelector('.rf-text-center')?.textContent)
+      .toBe('SVG is too big to render quickly');
+  });
+
   it('should render template with data', () => {
     const template = 'Hello {{name}}!';
     const data = { name: 'World' };

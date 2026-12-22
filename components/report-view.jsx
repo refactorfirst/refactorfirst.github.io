@@ -49,8 +49,18 @@ import { TABLE_CONFIG } from '../lib/table-operations';
 const CLASSIC_WIDGETS = [
   { name: 'chart', src: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js' },
   { name: 'svg-pan-zoom', src: 'https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js' },
-  { name: 'sigma', src: 'https://cdnjs.cloudflare.com/ajax/libs/sigma.js/2.4.0/sigma.min.js' },
-  { name: 'graphology', src: 'https://cdnjs.cloudflare.com/ajax/libs/graphology/0.25.4/graphology.umd.min.js' },
+  {
+    name: 'sigma',
+    src: 'https://cdnjs.cloudflare.com/ajax/libs/sigma.js/2.4.0/sigma.min.js',
+    integrity: 'sha384-kqmavTGLPiJqDsleN0oa6ZH0tdnnPojYsHWMzc3M5hrlYyTcVdzwdHe10AVzSRhQ',
+    crossOrigin: 'anonymous'
+  },
+  {
+    name: 'graphology',
+    src: 'https://cdnjs.cloudflare.com/ajax/libs/graphology/0.25.4/graphology.umd.min.js',
+    integrity: 'sha384-643a1dipBp0OHFnm3WeZmMnuJ+ZY/MEll1vTGCjeFzkB/RySh+Almy3Ffn+sxO7y',
+    crossOrigin: 'anonymous'
+  },
   { name: 'graphlib-dot', src: 'https://cdn.jsdelivr.net/npm/graphlib-dot@0.6.4/dist/graphlib-dot.min.js' }
 ];
 
@@ -318,6 +328,8 @@ export default function ReportView({
         <Script
           key={widget.name}
           src={widget.src}
+          integrity={widget.integrity}
+          crossOrigin={widget.crossOrigin}
           strategy="lazyOnload"
           onLoad={() => handleClassicWidgetLoad(widget.name)}
           onReady={() => handleClassicWidgetLoad(widget.name)}
