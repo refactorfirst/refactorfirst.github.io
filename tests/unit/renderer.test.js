@@ -8,10 +8,11 @@ import { TABLE_CONFIG } from '../../lib/table-operations.js';
 describe('Mustache Rendering', () => {
   it('does not parse repository text as Mustache during region insertion', () => {
     const template = '<main>{{#project.analysisFailed}}<p>failed</p>{{/project.analysisFailed}}'
-      + '<!-- Class Map Section --><h2>Map</h2><footer>End</footer></main>';
+      + '<p>{{project.name}}</p><!-- Class Map Section --><h2>Map</h2><footer>End</footer></main>';
+    const repositoryName = '{{repository-supplied-delimiter}}';
     const data = {
       hasPageParts: true,
-      project: { analysisFailed: false },
+      project: { analysisFailed: false, name: repositoryName },
       namedInMore: { hasClasses: false },
       summary: { classCount: 1, packageCount: 0, hasKinds: false },
       hasDisharmonies: true,
@@ -32,7 +33,7 @@ describe('Mustache Rendering', () => {
     };
 
     const html = renderTemplate(template, data);
-    expect(html).toContain('{{repository-supplied-delimiter}}');
+    expect(html).toContain(`<p>${repositoryName}</p>`);
   });
 
   it('matches disharmony headings without regex identifiers and escapes report titles', () => {
@@ -114,6 +115,7 @@ describe('Mustache Rendering', () => {
     expect(doc.querySelectorAll('table .rf-flag-1')).toHaveLength(2);
     expect(doc.querySelectorAll('table .rf-flag-2')).toHaveLength(1);
     expect(doc.querySelectorAll('table .rf-flag-3')).toHaveLength(0);
+    expect(doc.querySelectorAll('table .rf-flag')).toHaveLength(3);
     expect(doc.querySelectorAll('table .rf-limit-far')).toHaveLength(1);
     expect(doc.querySelector('table .rf-limit-far').textContent).toBe('90');
     expect(doc.querySelectorAll('table .rf-limit-near')).toHaveLength(1);
