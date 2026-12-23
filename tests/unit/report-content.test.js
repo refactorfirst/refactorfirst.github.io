@@ -136,6 +136,20 @@ describe('upstream report content view model', () => {
     expect(() => renderTemplate(template, prepared)).not.toThrow();
   });
 
+  it('uses a plain fallback name for identifiers inherited from the name map', () => {
+    const prepared = prepareReportData({
+      project: { hasAnyDisharmony: true },
+      disharmonies: [finding({
+        anchorId: '__defineGetter__',
+        title: 'Unknown Finding',
+        type: undefined
+      })]
+    });
+
+    expect(prepared.summary.kinds[0].name).toBe('Unknown Finding');
+    expect(() => renderTemplate(template, prepared)).not.toThrow();
+  });
+
   it('groups classes named in multiple sections by path and counts repeated method findings', () => {
     const prepared = prepareReportData({
       project: { hasAnyDisharmony: true },
@@ -230,6 +244,28 @@ describe('upstream report content view model', () => {
     expect(rows[3].cells[1].flagLevel).toBeUndefined();
     expect(rows[3].cells[2].countFar).toBeUndefined();
     expect(rows[3].cells[2].countNear).toBeUndefined();
+  });
+
+  it('adds priority flags to class-cycle summary rows without changing priority order', () => {
+    const prepared = prepareReportData({
+      classCycles: {
+        summary: [
+          { cycleName: 'Third', priority: 3 },
+          { cycleName: 'First', priority: 1 },
+          { cycleName: 'Other', priority: 4 },
+          { cycleName: 'Second', priority: 2 }
+        ]
+      }
+    });
+
+    expect(prepared.classCycles.summary.map(({ cycleName, priority, hasFlag, flagLevel }) => ({
+      cycleName, priority, hasFlag, flagLevel
+    }))).toEqual([
+      { cycleName: 'First', priority: 1, hasFlag: true, flagLevel: '1' },
+      { cycleName: 'Second', priority: 2, hasFlag: true, flagLevel: '2' },
+      { cycleName: 'Third', priority: 3, hasFlag: true, flagLevel: '3' },
+      { cycleName: 'Other', priority: 4, hasFlag: false, flagLevel: undefined }
+    ]);
   });
 
   it('leaves commit counts plain in tables with fewer than three rows', () => {
