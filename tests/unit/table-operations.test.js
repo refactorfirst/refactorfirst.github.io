@@ -386,6 +386,18 @@ describe('copyCellContent', () => {
     navigator.clipboard = { writeText: mock(() => Promise.reject(new Error('denied'))) };
     await expect(copyCellContent('denied')).resolves.toBe(false);
   });
+
+  it('removes the fallback textarea and restores focus when copying throws', async () => {
+    document.body.innerHTML = '<button id="copy-cell" type="button">Copy me</button>';
+    const cell = document.getElementById('copy-cell');
+    cell.focus();
+    document.execCommand = mock(() => { throw new Error('copy failed'); });
+
+    await expect(copyCellContent('legacy')).resolves.toBe(false);
+    expect(document.querySelector('textarea')).toBeNull();
+    expect(document.activeElement).toBe(cell);
+    document.body.innerHTML = '';
+  });
 });
 
 describe('resolveSortKey', () => {

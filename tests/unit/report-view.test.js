@@ -392,6 +392,25 @@ describe('initBubbleChart', () => {
     expect(promptFor(undefined)).toEqual([]);
   });
 
+  it('labels C# class-name bubbles as Class and other bubbles as File', () => {
+    const created = [];
+    window.Chart = function (ctx, config) { created.push(config); };
+    const canvas = document.getElementById('chart_GOD');
+    initBubbleChart(canvas, 'God Classes', {
+      bubbles: [
+        { x: 1, y: 1, r: 24, label: 'Shop.Order', path: 'src/Order.cs' },
+        { x: 2, y: 2, r: 24, label: 'Order.java', path: 'src/Order.java' },
+        { x: 3, y: 3, r: 24, label: 'Order.cs', path: 'src/Order.cs' }
+      ]
+    });
+    const tooltip = created[0].options.plugins.tooltip.callbacks.label;
+    const bubbles = created[0].data.datasets[0].data;
+
+    expect(tooltip({ raw: bubbles[0] })[0]).toBe('Class: Shop.Order');
+    expect(tooltip({ raw: bubbles[1] })[0]).toBe('File: Order.java');
+    expect(tooltip({ raw: bubbles[2] })[0]).toBe('File: Order.cs');
+  });
+
   it('shows a pointer cursor only while hovering a bubble with an openable http(s) url', () => {
     const created = [];
     window.Chart = function (ctx, config) { created.push(config); };
@@ -2608,6 +2627,7 @@ describe('bindPopupHandlers (template uses data attributes, no inline handlers)'
   beforeEach(() => {
     document.body.innerHTML = `
       <main id="app">
+        <div data-rf-widget-status role="status"></div>
         <div class="overlay" id="overlay" data-popup-close="true" style="display:none"></div>
         <button type="button" data-popup-2d data-popup="popup-classGraph"
                 data-container="graph-container-classGraph" data-dot-var="classGraph_dot">2D</button>
@@ -2618,6 +2638,7 @@ describe('bindPopupHandlers (template uses data attributes, no inline handlers)'
           <div id="graph-container-classGraph"></div>
         </div>
       </main>`;
+    window.classGraph_dot = 'strict digraph G {}';
   });
 
   it('opens a popup when a 2D button is clicked', () => {
@@ -2635,6 +2656,39 @@ describe('bindPopupHandlers (template uses data attributes, no inline handlers)'
 
     document.querySelector('[data-popup-2d]').click();
     document.getElementById('overlay').click();
+    expect(document.getElementById('popup-classGraph').style.display).toBe('none');
+  });
+
+  it('announces unavailable graph data without opening an empty popup', () => {
+    delete window.classGraph_dot;
+    bindPopupHandlers(document.getElementById('app'));
+
+    expect(() => document.querySelector('[data-popup-2d]').click()).not.toThrow();
+    expect(document.getElementById('popup-classGraph').style.display).toBe('none');
+    expect(document.querySelector('[data-rf-widget-notice]')).not.toBeNull();
+  });
+
+  it('supersedes a pending 3D request when a later graph click has no DOT', async () => {
+    let resolveWidget;
+    window.rfForceGraphReady = new Promise(resolve => { resolveWidget = resolve; });
+    const pending = createForceGraph(
+      'popup-classGraph',
+      'graph-container-classGraph',
+      'strict digraph G {}'
+    );
+
+    delete window.classGraph_dot;
+    bindPopupHandlers(document.getElementById('app'));
+    document.querySelector('[data-popup-3d]').click();
+
+    window.ForceGraph3D = function () {
+      return new Proxy({}, { get: () => function () { return this; } });
+    };
+    window.graphlibDot = { read: () => ({ nodes: () => [], edges: () => [] }) };
+    window.SpriteText = function () {};
+    resolveWidget(window.ForceGraph3D);
+    await pending;
+
     expect(document.getElementById('popup-classGraph').style.display).toBe('none');
   });
 

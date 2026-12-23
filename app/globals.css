@@ -63,6 +63,21 @@
      clears 3:1 against the white popup surface (SC 1.4.11). */
   --popup-close-bg: #c0392b;
   --popup-close-fg: #ffffff;
+  /* Finding-kind outlines/marks (3:1), guide text (4.5:1), and flag ink. */
+  --kind-cycle: #c2188f;
+  --kind-god-class: #a67c00;
+  --kind-brain-class: #6a3fa0;
+  --kind-brain-method: #8761c0;
+  --kind-feature-envy: #12805c;
+  --kind-coupling: #7a4a1e;
+  --kind-other-smell: #5c7355;
+  --slogan-color: #1f5273;
+  --limit-far: #c62828;
+  --limit-near: #b45309;
+  --flag-1: #e53935;
+  --flag-2: #fb8c00;
+  --flag-3: #fdd835;
+  --flag-outline: #1f2d3d;
   --toast-bg: #1f2933;
   --toast-text: #ffffff;
   --menu-max-height: 140px;
@@ -147,6 +162,21 @@ html:root {
      and the square at 3.4:1 against --card-bg (SC 1.4.11). */
   --popup-close-bg: #cf4436;
   --popup-close-fg: #ffffff;
+  /* Finding-kind outlines/marks (3:1), guide text (4.5:1), and flag ink. */
+  --kind-cycle: #e94dba;
+  --kind-god-class: #d4a017;
+  --kind-brain-class: #a17ecc;
+  --kind-brain-method: #baa4db;
+  --kind-feature-envy: #169f72;
+  --kind-coupling: #c2a184;
+  --kind-other-smell: #93a98b;
+  --slogan-color: #8ed0fa;
+  --limit-far: #e06767;
+  --limit-near: #f0b95a;
+  --flag-1: #e53935;
+  --flag-2: #fb8c00;
+  --flag-3: #fdd835;
+  --flag-outline: #e6edf3;
   --toast-bg: #1f2933;
   --toast-text: #ffffff;
   --color-bg: var(--bg-color);
@@ -208,6 +238,21 @@ html:root {
        and the square at 3.4:1 against --card-bg (SC 1.4.11). */
     --popup-close-bg: #cf4436;
     --popup-close-fg: #ffffff;
+    /* Finding-kind outlines/marks (3:1), guide text (4.5:1), and flag ink. */
+    --kind-cycle: #e94dba;
+    --kind-god-class: #d4a017;
+    --kind-brain-class: #a17ecc;
+    --kind-brain-method: #baa4db;
+    --kind-feature-envy: #169f72;
+    --kind-coupling: #c2a184;
+    --kind-other-smell: #93a98b;
+    --slogan-color: #8ed0fa;
+    --limit-far: #e06767;
+    --limit-near: #f0b95a;
+    --flag-1: #e53935;
+    --flag-2: #fb8c00;
+    --flag-3: #fdd835;
+    --flag-outline: #e6edf3;
     --toast-bg: #1f2933;
     --toast-text: #ffffff;
     --color-bg: var(--bg-color);
@@ -853,7 +898,7 @@ pre {
 }
 
 .theme-option-input:checked {
-  background: var(--brand-color);
+  background: var(--brand-accent);
 }
 
 .theme-option-icon {
@@ -1154,3 +1199,463 @@ main#app .fullscreen-svg g.node.rf-hover-in path[fill="black"],
 main#app .fullscreen-svg g.node.rf-hover-out path[fill="black"] {
   fill: var(--graph-hover-on);
 }
+
+/* Report presentation (bundled Mustache template stays upstream-clean). */
+/* Report premise, outline, summary and plain-language guide. Ported from
+       upstream rf-core.css; colors continue to come from the website palette. */
+    .rf-premise {
+        max-width: 60rem;
+        margin: 2rem auto 1.25rem;
+        text-align: center;
+    }
+
+    .rf-slogan {
+        display: block;
+        margin-bottom: 0.35rem;
+        font-size: 1.6rem;
+        font-weight: bold;
+        letter-spacing: -0.01em;
+        color: var(--slogan-color, var(--text-color));
+    }
+
+    .rf-box-heading {
+        margin: 1.5rem 0 0.5rem;
+        font-size: 1.5rem;
+        text-align: center;
+    }
+
+    h2#FINDINGS_SUMMARY {
+        margin-top: 3.75rem;
+    }
+
+    .rf-summary.rf-box {
+        padding: 1.25rem 1.5rem 1.6rem;
+        margin-bottom: 3.5rem;
+    }
+
+    .rf-box,
+    .rf-report nav.rf-index {
+        box-sizing: border-box;
+        max-width: 70rem;
+        margin: 0.75rem auto;
+        padding: 0.75rem 1.25rem;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        background: var(--bg-color);
+        text-align: left;
+    }
+
+    .rf-box h2,
+    .rf-index h2 {
+        margin: 0 0 0.25rem;
+        font-size: 1.25rem;
+    }
+
+    /* mvp.css folds nested navigation into hover dropdowns. The report index
+       is a plain, always-open outline instead. */
+    .rf-report nav.rf-index {
+        display: block;
+        padding: 0.75rem 1.25rem;
+        margin: 0.75rem auto;
+        font-weight: normal;
+    }
+
+    .rf-report nav.rf-index ul,
+    .rf-report nav.rf-index ul li ul {
+        display: block;
+        position: static;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        background: none;
+        border: 0;
+        box-shadow: none;
+        white-space: normal;
+        width: auto;
+        z-index: auto;
+    }
+
+    .rf-report nav.rf-index ul li {
+        display: block;
+        position: static;
+        margin: 0;
+        padding: 0;
+        line-height: 1.5;
+    }
+
+    .rf-report nav.rf-index ul li ul {
+        padding-left: 1.75rem;
+    }
+
+    .rf-report nav.rf-index > ul {
+        columns: 3 16rem;
+        column-gap: 2rem;
+    }
+
+    .rf-report nav.rf-index > ul > li {
+        break-inside: avoid;
+        margin-bottom: 0.4rem;
+    }
+
+    .rf-report nav.rf-index a {
+        display: inline;
+    }
+
+    .rf-report nav.rf-index ul li ul a {
+        font-weight: normal;
+    }
+
+    .rf-report nav.rf-index ul li ul::before {
+        content: none;
+    }
+
+    .rf-counters {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 1rem 4rem;
+        list-style: none;
+        margin: 0.25rem 0 1.5rem;
+        padding: 0;
+        text-align: center;
+    }
+
+    .rf-counters li {
+        margin: 0;
+    }
+
+    .rf-counter-number {
+        display: block;
+        font-size: 2.25rem;
+        font-weight: bold;
+        line-height: 1.1;
+        color: var(--text-color);
+    }
+
+    .rf-counter-label {
+        display: block;
+        font-size: 0.9rem;
+        color: var(--muted-color);
+    }
+
+    .rf-map-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 1rem;
+        margin: 0.75rem auto;
+    }
+
+    .rf-map-buttons button {
+        margin: 0;
+    }
+
+    .rf-kinds {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+        gap: 0.5rem 1rem;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .rf-kinds li {
+        margin: 0;
+    }
+
+    .rf-kinds .rf-tag,
+    .rf-kinds .rf-count {
+        white-space: nowrap;
+    }
+
+    @media (max-width: 30rem) {
+        .rf-kinds .rf-tag {
+            white-space: normal;
+        }
+    }
+
+    .rf-kind-cycle { --kind: var(--kind-cycle); }
+    .rf-kind-god-class { --kind: var(--kind-god-class); }
+    .rf-kind-brain-class { --kind: var(--kind-brain-class); }
+    .rf-kind-brain-method { --kind: var(--kind-brain-method); }
+    .rf-kind-feature-envy { --kind: var(--kind-feature-envy); }
+    .rf-kind-coupling { --kind: var(--kind-coupling); }
+    .rf-kind-other-smell { --kind: var(--kind-other-smell); }
+
+    .rf-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.1rem 0.6rem;
+        border: 2px solid var(--kind, var(--text-color));
+        border-radius: 999px;
+        color: var(--text-color);
+        font-weight: bold;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+    a.rf-tag {
+        cursor: pointer;
+    }
+
+    a.rf-tag:hover,
+    a.rf-tag:focus-visible {
+        background: color-mix(in srgb, var(--kind) 14%, transparent);
+        box-shadow: inset 0 0 0 1px var(--kind);
+        text-decoration: none;
+    }
+
+    .rf-mark {
+        width: 1em;
+        height: 1em;
+        flex: none;
+        color: var(--kind, currentColor);
+    }
+
+    .rf-heading-marks {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        margin-right: 0.5rem;
+        vertical-align: -0.1em;
+    }
+
+    .rf-heading-marks .rf-mark {
+        width: 0.85em;
+        height: 0.85em;
+    }
+
+    .rf-heading-sign {
+        margin: 0 0 0 0.5rem;
+    }
+
+    h3.rf-kind-heading {
+        font-size: 1.4rem;
+    }
+
+    .rf-sprite {
+        position: absolute;
+        width: 0;
+        height: 0;
+        overflow: hidden;
+    }
+
+    .rf-magnet-gap {
+        stroke: var(--bg-color);
+    }
+
+    .rf-back-top {
+        text-align: center;
+        margin: 0.75rem 0;
+    }
+
+    .rf-meaning h3 {
+        margin: 1rem 0 0.5rem;
+        text-align: left;
+    }
+
+    .rf-meaning-tags {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        column-gap: 1.1rem;
+        row-gap: 0.6rem;
+        align-items: center;
+        margin: 0;
+    }
+
+    .rf-meaning-tags > div {
+        display: contents;
+    }
+
+    .rf-meaning-tags dt,
+    .rf-meaning-tags dd {
+        margin: 0;
+    }
+
+    .rf-meaning-tags dt {
+        grid-column: 1;
+    }
+
+    .rf-meaning-tags dd {
+        grid-column: 2;
+    }
+
+    .rf-meaning-key {
+        margin: 0 0 0.9rem;
+        font-size: 1.15rem;
+    }
+
+    .rf-meaning-key .rf-mark {
+        width: 1.2em;
+        height: 1.2em;
+        vertical-align: -0.2em;
+    }
+
+    .rf-flag {
+        width: 1em;
+        height: 1em;
+        margin-right: 0.3em;
+        vertical-align: -0.15em;
+    }
+
+    .rf-flag-1 {
+        color: var(--flag-1, var(--flag-1));
+    }
+
+    .rf-flag-2 {
+        color: var(--flag-2, var(--flag-2));
+    }
+
+    .rf-flag-3 {
+        color: var(--flag-3, var(--flag-3));
+    }
+
+    .rf-limit-far {
+        color: var(--limit-far, var(--limit-far));
+        font-weight: bold;
+    }
+
+    .rf-limit-near {
+        color: var(--limit-near, var(--limit-near));
+        font-weight: bold;
+    }
+
+    .rf-named {
+        margin-top: 2.4rem;
+        padding-top: 1.6rem;
+        border-top: 1px solid var(--border-color);
+    }
+
+    .rf-report .rf-named h3 {
+        margin: 0 0 0.9rem;
+        font-size: 1.1rem;
+        text-align: left;
+    }
+
+    .rf-named-count {
+        margin: 0.9rem 0 0;
+        font-size: 0.9rem;
+        color: var(--muted-color);
+    }
+
+    .rf-named-list {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        column-gap: 1.5rem;
+        align-items: baseline;
+        margin: 0;
+    }
+
+    .rf-named-list > div {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+        align-items: baseline;
+        padding: 0.6rem 0;
+    }
+
+    .rf-named-list > div:first-child {
+        padding-top: 0;
+    }
+
+    .rf-named-list > div + div {
+        border-top: 1px solid var(--border-color);
+    }
+
+    .rf-named-list dt,
+    .rf-named-list dd {
+        margin: 0;
+    }
+
+    .rf-named-list dt {
+        color: var(--muted-color);
+    }
+
+    .rf-named-list dt strong {
+        color: var(--text-color);
+    }
+
+    .rf-named-list dd {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem 1.1rem;
+    }
+
+    .rf-named-list a.rf-kind-label {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .rf-named-list a.rf-kind-label:hover,
+    .rf-named-list a.rf-kind-label:focus-visible {
+        text-decoration: underline;
+    }
+
+    @media (max-width: 40rem) {
+        .rf-named-list {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    .rf-kind-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        white-space: nowrap;
+    }
+
+    .rf-meaning-line {
+        margin: 0.75rem 0 0;
+    }
+
+    .rf-meaning-flags .rf-flag {
+        margin-right: 0.15em;
+    }
+
+    .rf-meaning-note {
+        margin: 0.9rem 0 0;
+        font-size: 0.9rem;
+        color: var(--muted-color);
+    }
+
+    .rf-report .rf-meaning-table {
+        margin: 0.5rem 0;
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    .rf-report .rf-meaning-table td,
+    .rf-report .rf-meaning-table th {
+        white-space: normal;
+        text-align: left;
+    }
+
+    .rf-report .rf-meaning-table th[scope="row"] {
+        white-space: nowrap;
+    }
+
+    .rf-more {
+        margin: 0.75rem 0;
+    }
+
+    .rf-more summary {
+        cursor: pointer;
+        color: var(--link-color);
+        text-decoration: underline;
+    }
+
+    .rf-more p {
+        margin: 0.5rem 0;
+    }
+
+    .rf-meaning-table tr:target,
+    .rf-meaning-table th:target {
+        outline: 2px solid var(--brand-accent);
+    }
+
+    .rf-duplicate-partner {
+        white-space: nowrap;
+    }
+
+

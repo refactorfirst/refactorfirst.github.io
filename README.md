@@ -10,7 +10,8 @@ is a **Next.js static export** (`bun run build` produces `out/`, which any stati
   branch fallback — the same report the
   [RefactorFirst report viewer](https://github.com/RefactorFirst/RefactorFirst) produces:
   class/package maps (vizdom WASM SVGs with pan/zoom, plus Sigma 2D and 3D force-graph popups), relationship-removal
-  priority tables, Chart.js disharmony bubble charts and class cycle summaries — with
+  priority tables, Chart.js disharmony bubble charts and class cycle summaries — plus a findings index and summary,
+  kind tags/icons, priority flags, relative Commit Count highlighting and a plain-language metric guide — with
   [enhanced tables](#enhanced-report-tables) (sticky headers, pagination, sorting, search, CSV export, copy)
 - **Repository submission** via a pre-filled issue on the hosting platform (no login, apps or tokens on this site): your
   platform account is captured as the issue author and validated server-side by the platform's CI
@@ -52,8 +53,8 @@ components/                   # Client components (search combobox, hero/menu
 lib/                          # Shared logic consumed by client components and
                               # RSC alike (routes, fetcher, renderer, search,
                               # repo-submission, error-handler, rate-limiter,
-                              # cache-manager, utils, host, report-view,
-                              # static-params, widget-loader)
+                              # cache-manager, utils, host, report-content,
+                              # report-view, static-params, widget-loader)
 public/                       # Published verbatim: repositories.txt, assets/
                               # (mustache template, logo), templates/
                               # (workflow samples), widgets/ (WASM + ESM

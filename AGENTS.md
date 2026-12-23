@@ -33,6 +33,15 @@ in `out/` is served by any static host (GitHub Pages, GitLab Pages, Bitbucket).
   branch (`rf:branch-resolved` event) so the label matches the loaded report
   (`main` 404 → `master` fallback)
 - Reports rendered with Mustache.js (bundled template is authoritative)
+- Report overview and explanations derived from the JSON in `lib/report-content.js`:
+  class/package counters, per-kind tags and icons, an always-open index,
+  priority 1–3 flags, Commit Count coloring, and the 25-row metric-limit
+  guide. "Named in more than one section" groups by source path (the JSON
+  does not carry the Java builder's full class identities). Priority/count
+  decoration is computed from the complete tables before filtering, sorting
+  or pagination. The guide mirrors upstream `ReportGuide`/`DisharmonyLimits`;
+  update `tests/unit/report-content.test.js` with any upstream threshold or
+  wording change.
 - Graphs synthesized client-side from the nested hierarchy in
   refactor-first.json (`lib/hierarchy-dot.js`, byte-identical to the report
   module's Java `NestedDotBuilder`; packages nest as clusters, classes as
@@ -122,6 +131,7 @@ components/                 # client components: report-view, repo-list,
 lib/                        # shared logic (client + RSC): routes, fetcher,
                             # renderer, search, utils, host, rate-limiter,
                             # cache-manager, error-handler, repo-submission,
+                            # report-content (derived summary/kind/guide model),
                             # report-view, static-params, widget-loader,
                             # breadcrumbs, hierarchy-dot (hierarchy-to-DOT
                             # synthesis mirroring the Java NestedDotBuilder in
@@ -300,7 +310,7 @@ coverage there when introducing new markup patterns.
 
 ## Current Test Count
 
-~787 unit/integration + ~232 E2E (~202 across three browsers + 4 basePath leg + 30 dark mode).
+867 unit/integration + ~232 E2E (~202 across three browsers + 4 basePath leg + 30 dark mode).
 
 WCAG 2.2 AA / HTML5 guards live in tests/unit/html5-attributes.test.js,
 tests/unit/report-template-wcag.test.js, tests/unit/css-a11y.test.js and

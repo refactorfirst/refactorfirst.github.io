@@ -13,8 +13,12 @@ mock.module('next/navigation', () => sharedNextNavigationMock({
   usePathname: () => '/junit-team/junit4',
   useSearchParams: () => new URLSearchParams(currentSearch)
 }));
+const renderedScripts = [];
 mock.module('next/script', () => ({
-  default: () => null // widget scripts are marked manually in tests
+  default: props => {
+    renderedScripts.push(props);
+    return null; // widget scripts are marked manually in tests
+  }
 }));
 
 import { render, waitFor, cleanup, installRtlDom } from './rtl';
@@ -69,6 +73,7 @@ async function renderReport(props = {}) {
 
 beforeEach(() => {
   currentSearch = '';
+  renderedScripts.length = 0;
   resetWidgetRegistry();
   window.Vizdom = undefined;
   delete window.showPopup;
@@ -105,6 +110,18 @@ describe('ReportView', () => {
     expect(container.textContent).toContain('Change Proneness Rank');
     expect(container.textContent).toContain('Largest Class Cycle');
     expect(container.textContent).toContain('Last Published:');
+  });
+
+  test('loads Sigma and Graphology with pinned subresource integrity metadata', async () => {
+    respondJsonFor(sampleJson);
+    await renderReport();
+
+    for (const name of ['sigma', 'graphology']) {
+      const script = renderedScripts.find(props => props.src.includes(name === 'sigma' ? 'sigma.js' : 'graphology'));
+      expect(script).toBeDefined();
+      expect(script.integrity).toMatch(/^sha384-/);
+      expect(script.crossOrigin).toBe('anonymous');
+    }
   });
 
   test('wires popup globals via enhanceReport', async () => {

@@ -6,6 +6,147 @@ import { renderTemplate, initializeMustache, prepareReportData, classRelationshi
 import { TABLE_CONFIG } from '../../lib/table-operations.js';
 
 describe('Mustache Rendering', () => {
+  it('does not parse repository text as Mustache during region insertion', () => {
+    const template = '<main>{{#project.analysisFailed}}<p>failed</p>{{/project.analysisFailed}}'
+      + '<p>{{project.name}}</p><!-- Class Map Section --><h2>Map</h2><footer>End</footer></main>';
+    const repositoryName = '{{repository-supplied-delimiter}}';
+    const data = {
+      hasPageParts: true,
+      project: { analysisFailed: false, name: repositoryName },
+      namedInMore: { hasClasses: false },
+      summary: { classCount: 1, packageCount: 0, hasKinds: false },
+      hasDisharmonies: true,
+      disharmonies: [{
+        anchorId: 'GOD',
+        title: '{{repository-supplied-delimiter}}',
+        methodLevel: false,
+        table: {
+          headers: ['Class'],
+          rows: [{ cells: [{ content: 'Example.java', path: 'Example.java' }] }]
+        }
+      }],
+      classCycles: { hasCycles: false },
+      packageMap: { hasEdges: false },
+      classRelationshipsToRemove: { hasRelationships: false },
+      packageRelationshipsToRemove: { hasRelationships: false },
+      guide: { limits: [] }
+    };
+
+    const html = renderTemplate(template, data);
+    expect(html).toContain(`<p>${repositoryName}</p>`);
+  });
+
+  it('matches disharmony headings without regex identifiers and escapes report titles', () => {
+    const template = '{{#disharmonies}}<h3 id="{{anchorId}}" class="rf-text-center">{{title}}</h3>{{/disharmonies}}';
+    const data = {
+      hasPageParts: true,
+      disharmonies: [{
+        anchorId: 'GOD',
+        title: '<img src=x onerror=alert(1)>Hostile title',
+        methodLevel: false
+      }]
+    };
+
+    expect(() => renderTemplate(template, data)).not.toThrow();
+    const doc = new JSDOM(renderTemplate(template, data)).window.document;
+    const heading = doc.querySelector('h3');
+    expect(heading).not.toBeNull();
+    expect(heading.querySelector('img')).toBeNull();
+    expect(heading.textContent).toBe(data.disharmonies[0].title);
+    expect(heading.getAttribute('id')).toBe('GOD');
+    expect(heading.classList.contains('rf-kind-god-class')).toBe(true);
+    expect(heading.querySelector('.rf-heading-marks')).not.toBeNull();
+    expect(heading.querySelector('.rf-heading-sign')).not.toBeNull();
+  });
+
+  it('adds cycle headings and priority/count decorations in the rendering layer', () => {
+    const template = '<main>'
+      + '<h2 id="CLASSEDGES" class="rf-text-center">Class Relationship Removal Priority</h2>'
+      + '<h2 id="PACKAGEEDGES" class="rf-text-center">Package Relationship Removal Priority</h2>'
+      + '<h2 id="CYCLES" class="rf-text-center">Class Cycles</h2>'
+      + '<table><tbody>{{#classRelationshipsToRemove.relationships}}'
+      + '<tr><td class="rf-text-right">{{priority}}</td></tr>'
+      + '{{/classRelationshipsToRemove.relationships}}</tbody></table>'
+      + '<table><tbody>{{#packageRelationshipsToRemove.relationships}}'
+      + '<tr><td class="rf-text-right">{{priority}}</td></tr>'
+      + '{{/packageRelationshipsToRemove.relationships}}</tbody></table>'
+      + '{{#disharmonies}}<h3 id="{{anchorId}}" class="rf-text-center">{{title}}</h3>'
+      + '<table><tbody>{{#table.rows}}<tr>{{#cells}}'
+      + '<td class="rf-text-{{align}}">{{{content}}}</td>'
+      + '{{/cells}}</tr>{{/table.rows}}</tbody></table>{{/disharmonies}}'
+      + '<!-- Class Map Section --><footer></footer></main>';
+    const data = {
+      hasPageParts: true,
+      summary: { classCount: 1, packageCount: 0, hasKinds: false },
+      namedInMore: { hasClasses: false },
+      guide: { limits: [] },
+      classRelationshipsToRemove: {
+        relationships: [
+          { priority: 1, hasFlag: true, flagLevel: '1' },
+          { priority: 4, hasFlag: false }
+        ]
+      },
+      packageRelationshipsToRemove: {
+        relationships: [{ priority: 2, hasFlag: true, flagLevel: '2' }]
+      },
+      disharmonies: [{
+        anchorId: 'GOD',
+        title: 'God Classes',
+        methodLevel: false,
+        table: {
+          rows: [{
+            cells: [
+              { align: 'right', content: '1', hasFlag: true, flagLevel: '1' },
+              { align: 'right', content: '90', countFar: true },
+              { align: 'right', content: '30', countNear: true },
+              { align: 'right', content: '4', hasFlag: false }
+            ]
+          }]
+        }
+      }]
+    };
+    const doc = new JSDOM(renderTemplate(template, data)).window.document;
+
+    for (const headingId of ['CLASSEDGES', 'PACKAGEEDGES', 'CYCLES']) {
+      const heading = doc.getElementById(headingId);
+      expect(heading.classList.contains('rf-kind-cycle')).toBe(true);
+      expect(heading.querySelector('use[href="#rf-icon-ring"]')).not.toBeNull();
+    }
+    expect(doc.querySelectorAll('table .rf-flag-1')).toHaveLength(2);
+    expect(doc.querySelectorAll('table .rf-flag-2')).toHaveLength(1);
+    expect(doc.querySelectorAll('table .rf-flag-3')).toHaveLength(0);
+    expect(doc.querySelectorAll('table .rf-flag')).toHaveLength(3);
+    expect(doc.querySelectorAll('table .rf-limit-far')).toHaveLength(1);
+    expect(doc.querySelector('table .rf-limit-far').textContent).toBe('90');
+    expect(doc.querySelectorAll('table .rf-limit-near')).toHaveLength(1);
+    expect(doc.querySelector('table .rf-limit-near').textContent).toBe('30');
+    expect([...doc.querySelectorAll('table td')].find(cell => cell.textContent.trim() === '4')
+      .querySelector('svg')).toBeNull();
+  });
+
+  it('renders the largest-cycle threshold message outside the Mustache template', () => {
+    const template = '<div class="cycle-report">'
+      + '<div id="{{classCycles.largestCycle.cycleIdentifier}}"><span>Graph</span></div>'
+      + '<p>Report tail</p></div>';
+    const data = {
+      classCycles: {
+        largestCycle: {
+          cycleIdentifier: 'cycle/a&',
+          dotThresholdExceeded: true
+        }
+      }
+    };
+    const html = renderTemplate(template, data);
+    const doc = new JSDOM(html).window.document;
+    const cycleElement = [...doc.querySelectorAll('[id]')]
+      .find(element => element.getAttribute('id') === 'cycle/a&');
+    expect(cycleElement).toBeUndefined();
+    expect(doc.querySelector('.cycle-report')).not.toBeNull();
+    expect(doc.querySelector('.cycle-report p')?.textContent).toBe('Report tail');
+    expect(doc.querySelector('.rf-text-center')?.textContent)
+      .toBe('SVG is too big to render quickly');
+  });
+
   it('should render template with data', () => {
     const template = 'Hello {{name}}!';
     const data = { name: 'World' };
@@ -137,6 +278,48 @@ describe('templating safety (repository-provided templates are untrusted)', () =
     });
     expect(html).not.toContain('onerror');
     expect(html).toContain('<img');
+  });
+
+  it('strips inline SVG from report fields but preserves renderer-owned icons', () => {
+    const template = '<section>{{#disharmonies}}<div>{{{solution}}}</div>'
+      + '<table><tbody>{{#table.rows}}<tr>{{#cells}}<td>{{{content}}}</td>{{/cells}}</tr>'
+      + '{{/table.rows}}</tbody></table>{{/disharmonies}}'
+      + '{{#classCycles.largestCycle.breakdown}}<div>{{{edgesHtml}}}</div>{{/classCycles.largestCycle.breakdown}}'
+      + '<svg class="rf-fixed-icon"><use href="#rf-icon-eye"/></svg></section>';
+    const html = renderTemplate(template, {
+      disharmonies: [{
+        solution: '<p>Keep <strong>this</strong></p>'
+          + '<svg class="untrusted-solution"><circle cx="1" cy="1" r="1"/></svg>',
+        table: {
+          rows: [{
+            cells: [{
+              content: '<b>Keep this too</b>'
+                + '<svg class="untrusted-cell"><path d="M0 0"/></svg>'
+            }]
+          }]
+        }
+      }],
+      classCycles: {
+        largestCycle: {
+          breakdown: [{
+            edgesHtml: '<strong>Keep this edge</strong>'
+              + '<svg class="untrusted-edge"><rect width="1" height="1"/></svg>'
+          }]
+        }
+      }
+    });
+    const doc = new JSDOM(html).window.document;
+
+    expect(doc.querySelector('.untrusted-solution')).toBeNull();
+    expect(doc.querySelector('.untrusted-cell')).toBeNull();
+    expect(doc.querySelector('.untrusted-edge')).toBeNull();
+    expect(doc.querySelector('circle')).toBeNull();
+    expect(doc.querySelector('path')).toBeNull();
+    expect(doc.querySelector('rect')).toBeNull();
+    expect(doc.querySelector('.rf-fixed-icon use')).not.toBeNull();
+    expect(doc.querySelector('strong').textContent).toBe('this');
+    expect(doc.querySelector('b').textContent).toBe('Keep this too');
+    expect(doc.querySelectorAll('strong')[1].textContent).toBe('Keep this edge');
   });
 
   it('normalizes target values before securing new browsing contexts', () => {

@@ -152,14 +152,14 @@ test('report menu links scroll the referenced section into view', async ({ page 
   await expect(section).toBeAttached();
   await expect(section).not.toBeInViewport();
 
-  await page.locator('.rf-report nav a[href="#DISHARMONIES"]').click();
+  await page.getByRole('link', { name: 'Disharmonies', exact: true }).click();
   await expect(page).toHaveURL(/#DISHARMONIES$/);
   await expect(section).toBeInViewport();
 
   // Re-clicking the same link (URL fragment already current) still scrolls.
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(section).not.toBeInViewport();
-  await page.locator('.rf-report nav a[href="#DISHARMONIES"]').click();
+  await page.getByRole('link', { name: 'Disharmonies', exact: true }).click();
   await expect(section).toBeInViewport();
 });
 
