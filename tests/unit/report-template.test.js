@@ -3,6 +3,15 @@
 import { describe, it, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { JSDOM } from 'jsdom';
+import { prepareReportData, renderTemplate } from '../../lib/renderer.js';
+
+const fixture = JSON.parse(
+  readFileSync(
+    path.join(import.meta.dir, '../fixtures/junit4-report.json'),
+    'utf8'
+  )
+);
 
 function loadTemplate(which) {
   return readFileSync(
@@ -42,10 +51,12 @@ describe('bundled report template', () => {
     expect(template).not.toContain('{{^classCycles.largestCycle.dotThresholdExceeded}}');
   });
 
-  it('renders Commit Count tier classes for far and near counts', () => {
+  it('keeps Commit Count markup presentation-neutral in both templates', () => {
     const template = loadTemplate('assets');
-    expect(template).toContain('<td class="rf-text-{{align}}">{{#countFar}}<span class="rf-limit-far">{{{content}}}</span>{{/countFar}}{{^countFar}}{{#countNear}}<span class="rf-limit-near">{{{content}}}</span>{{/countNear}}{{^countNear}}{{{content}}}{{/countNear}}{{/countFar}}</td>');
-    expect(template).not.toContain('<td class="rf-text-{{align}}{{#countFar}}');
+    expect(template).toContain('<td class="rf-text-{{align}}">{{{content}}}</td>');
+    expect(template).not.toContain('rf-limit-far');
+    expect(template).not.toContain('rf-limit-near');
+    expect(loadTemplate('public')).toBe(template);
   });
 
   it('Commit Count color classes do not set cell borders', () => {
@@ -58,11 +69,37 @@ describe('bundled report template', () => {
     expect(globalCss).not.toMatch(/\.rf-limit-(?:far|near)\s*\{[^}]*(?:border|outline|box-shadow)/s);
   });
 
-  it('uses upstream kind colors and ring marks for cycle relationship headings', () => {
+  it('keeps cycle heading markup presentation-neutral in both templates', () => {
     const template = loadTemplate('assets');
-    expect(template).toContain('h2 id="CLASSEDGES" class="rf-text-center rf-kind-cycle"');
-    expect(template).toContain('h2 id="PACKAGEEDGES" class="rf-text-center rf-kind-cycle"');
-    expect(template).toContain('h2 id="CYCLES" class="rf-text-center rf-kind-cycle"');
-    expect(template.match(/rf-icon-ring/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(template).not.toContain('rf-heading-marks');
+    expect(template).not.toContain('rf-kind-cycle');
+    expect(loadTemplate('public')).toBe(template);
+  });
+
+  it('renders cycle heading and Commit Count decorations from the bundled template', () => {
+    const html = renderTemplate(
+      loadTemplate('assets'),
+      prepareReportData(fixture)
+    );
+    const doc = new JSDOM(html).window.document;
+
+    for (const [id, title] of [
+      ['CLASSEDGES', 'Class Relationship Removal Priority'],
+      ['PACKAGEEDGES', 'Package Relationship Removal Priority'],
+      ['CYCLES', 'Class Cycles']
+    ]) {
+      const heading = doc.getElementById(id);
+      expect(heading.textContent.trim()).toBe(title);
+      expect(heading.classList.contains('rf-kind-cycle')).toBe(true);
+      expect(heading.querySelector('use[href="#rf-icon-ring"]')).not.toBeNull();
+    }
+
+    for (const selector of ['.rf-limit-far', '.rf-limit-near']) {
+      const count = doc.querySelector(selector);
+      expect(count).not.toBeNull();
+      expect(count.textContent).toMatch(/^\d+$/);
+      expect(count.closest('td')).not.toBeNull();
+      expect(count.closest('td').classList.contains(selector.slice(1))).toBe(false);
+    }
   });
 });

@@ -116,6 +116,26 @@ describe('upstream report content view model', () => {
     expect(prepared.summary.kinds[1].name).toBe('Feature Envy');
   });
 
+  it('uses generic styling for identifiers inherited from the style map prototype', () => {
+    const prepared = prepareReportData({
+      project: { hasAnyDisharmony: true },
+      disharmonies: [finding({
+        anchorId: '__proto__',
+        title: 'Unknown Finding',
+        type: undefined
+      })]
+    });
+
+    expect(prepared.disharmonies[0]).toEqual(expect.objectContaining({
+      family: 'other-smell',
+      shape: 'class',
+      icon: '',
+      hasShape: true,
+      hasIcon: false
+    }));
+    expect(() => renderTemplate(template, prepared)).not.toThrow();
+  });
+
   it('groups classes named in multiple sections by path and counts repeated method findings', () => {
     const prepared = prepareReportData({
       project: { hasAnyDisharmony: true },
@@ -158,13 +178,23 @@ describe('upstream report content view model', () => {
   });
 
   it('flags priorities 1 through 3 and colors commit counts relative to the whole table', () => {
+    const untrustedLastRow = findingRow('D.java', 'src/D.java', 4, 10);
+    Object.assign(untrustedLastRow.cells[1], { hasFlag: true, flagLevel: '1' });
+    untrustedLastRow.cells[2].countFar = true;
+
     const prepared = prepareReportData({
       project: { hasAnyDisharmony: true },
       classRelationshipsToRemove: {
         hasRelationships: true,
         relationships: [
           { simpleSourceClassName: 'A', simpleTargetClassName: 'B', priority: 1 },
-          { simpleSourceClassName: 'B', simpleTargetClassName: 'C', priority: 4 }
+          {
+            simpleSourceClassName: 'B',
+            simpleTargetClassName: 'C',
+            priority: 4,
+            hasFlag: true,
+            flagLevel: '1'
+          }
         ]
       },
       packageRelationshipsToRemove: {
@@ -178,7 +208,7 @@ describe('upstream report content view model', () => {
             findingRow('A.java', 'src/A.java', 1, 90),
             findingRow('B.java', 'src/B.java', 2, 45),
             findingRow('C.java', 'src/C.java', 3, 30),
-            findingRow('D.java', 'src/D.java', 4, 10)
+            untrustedLastRow
           ]
         }
       })]
@@ -186,7 +216,8 @@ describe('upstream report content view model', () => {
 
     expect(prepared.classRelationshipsToRemove.relationships[0])
       .toEqual(expect.objectContaining({ hasFlag: true, flagLevel: '1' }));
-    expect(prepared.classRelationshipsToRemove.relationships[1].hasFlag).toBeUndefined();
+    expect(prepared.classRelationshipsToRemove.relationships[1].hasFlag).toBe(false);
+    expect(prepared.classRelationshipsToRemove.relationships[1].flagLevel).toBeUndefined();
     expect(prepared.packageRelationshipsToRemove.relationships[0])
       .toEqual(expect.objectContaining({ hasFlag: true, flagLevel: '2' }));
 
@@ -195,6 +226,8 @@ describe('upstream report content view model', () => {
     expect(rows[0].cells[2].countFar).toBe(true);
     expect(rows[1].cells[2].countNear).toBe(true);
     expect(rows[2].cells[2].countNear).toBe(true);
+    expect(rows[3].cells[1].hasFlag).toBe(false);
+    expect(rows[3].cells[1].flagLevel).toBeUndefined();
     expect(rows[3].cells[2].countFar).toBeUndefined();
     expect(rows[3].cells[2].countNear).toBeUndefined();
   });

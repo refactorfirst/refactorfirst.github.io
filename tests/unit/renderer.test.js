@@ -58,6 +58,70 @@ describe('Mustache Rendering', () => {
     expect(heading.querySelector('.rf-heading-sign')).not.toBeNull();
   });
 
+  it('adds cycle headings and priority/count decorations in the rendering layer', () => {
+    const template = '<main>'
+      + '<h2 id="CLASSEDGES" class="rf-text-center">Class Relationship Removal Priority</h2>'
+      + '<h2 id="PACKAGEEDGES" class="rf-text-center">Package Relationship Removal Priority</h2>'
+      + '<h2 id="CYCLES" class="rf-text-center">Class Cycles</h2>'
+      + '<table><tbody>{{#classRelationshipsToRemove.relationships}}'
+      + '<tr><td class="rf-text-right">{{priority}}</td></tr>'
+      + '{{/classRelationshipsToRemove.relationships}}</tbody></table>'
+      + '<table><tbody>{{#packageRelationshipsToRemove.relationships}}'
+      + '<tr><td class="rf-text-right">{{priority}}</td></tr>'
+      + '{{/packageRelationshipsToRemove.relationships}}</tbody></table>'
+      + '{{#disharmonies}}<h3 id="{{anchorId}}" class="rf-text-center">{{title}}</h3>'
+      + '<table><tbody>{{#table.rows}}<tr>{{#cells}}'
+      + '<td class="rf-text-{{align}}">{{{content}}}</td>'
+      + '{{/cells}}</tr>{{/table.rows}}</tbody></table>{{/disharmonies}}'
+      + '<!-- Class Map Section --><footer></footer></main>';
+    const data = {
+      hasPageParts: true,
+      summary: { classCount: 1, packageCount: 0, hasKinds: false },
+      namedInMore: { hasClasses: false },
+      guide: { limits: [] },
+      classRelationshipsToRemove: {
+        relationships: [
+          { priority: 1, hasFlag: true, flagLevel: '1' },
+          { priority: 4, hasFlag: false }
+        ]
+      },
+      packageRelationshipsToRemove: {
+        relationships: [{ priority: 2, hasFlag: true, flagLevel: '2' }]
+      },
+      disharmonies: [{
+        anchorId: 'GOD',
+        title: 'God Classes',
+        methodLevel: false,
+        table: {
+          rows: [{
+            cells: [
+              { align: 'right', content: '1', hasFlag: true, flagLevel: '1' },
+              { align: 'right', content: '90', countFar: true },
+              { align: 'right', content: '30', countNear: true },
+              { align: 'right', content: '4', hasFlag: false }
+            ]
+          }]
+        }
+      }]
+    };
+    const doc = new JSDOM(renderTemplate(template, data)).window.document;
+
+    for (const headingId of ['CLASSEDGES', 'PACKAGEEDGES', 'CYCLES']) {
+      const heading = doc.getElementById(headingId);
+      expect(heading.classList.contains('rf-kind-cycle')).toBe(true);
+      expect(heading.querySelector('use[href="#rf-icon-ring"]')).not.toBeNull();
+    }
+    expect(doc.querySelectorAll('table .rf-flag-1')).toHaveLength(2);
+    expect(doc.querySelectorAll('table .rf-flag-2')).toHaveLength(1);
+    expect(doc.querySelectorAll('table .rf-flag-3')).toHaveLength(0);
+    expect(doc.querySelectorAll('table .rf-limit-far')).toHaveLength(1);
+    expect(doc.querySelector('table .rf-limit-far').textContent).toBe('90');
+    expect(doc.querySelectorAll('table .rf-limit-near')).toHaveLength(1);
+    expect(doc.querySelector('table .rf-limit-near').textContent).toBe('30');
+    expect([...doc.querySelectorAll('table td')].find(cell => cell.textContent.trim() === '4')
+      .querySelector('svg')).toBeNull();
+  });
+
   it('renders the largest-cycle threshold message outside the Mustache template', () => {
     const template = '<div class="cycle-report">'
       + '<div id="{{classCycles.largestCycle.cycleIdentifier}}"><span>Graph</span></div>'
