@@ -280,6 +280,48 @@ describe('templating safety (repository-provided templates are untrusted)', () =
     expect(html).toContain('<img');
   });
 
+  it('strips inline SVG from report fields but preserves renderer-owned icons', () => {
+    const template = '<section>{{#disharmonies}}<div>{{{solution}}}</div>'
+      + '<table><tbody>{{#table.rows}}<tr>{{#cells}}<td>{{{content}}}</td>{{/cells}}</tr>'
+      + '{{/table.rows}}</tbody></table>{{/disharmonies}}'
+      + '{{#classCycles.largestCycle.breakdown}}<div>{{{edgesHtml}}}</div>{{/classCycles.largestCycle.breakdown}}'
+      + '<svg class="rf-fixed-icon"><use href="#rf-icon-eye"/></svg></section>';
+    const html = renderTemplate(template, {
+      disharmonies: [{
+        solution: '<p>Keep <strong>this</strong></p>'
+          + '<svg class="untrusted-solution"><circle cx="1" cy="1" r="1"/></svg>',
+        table: {
+          rows: [{
+            cells: [{
+              content: '<b>Keep this too</b>'
+                + '<svg class="untrusted-cell"><path d="M0 0"/></svg>'
+            }]
+          }]
+        }
+      }],
+      classCycles: {
+        largestCycle: {
+          breakdown: [{
+            edgesHtml: '<strong>Keep this edge</strong>'
+              + '<svg class="untrusted-edge"><rect width="1" height="1"/></svg>'
+          }]
+        }
+      }
+    });
+    const doc = new JSDOM(html).window.document;
+
+    expect(doc.querySelector('.untrusted-solution')).toBeNull();
+    expect(doc.querySelector('.untrusted-cell')).toBeNull();
+    expect(doc.querySelector('.untrusted-edge')).toBeNull();
+    expect(doc.querySelector('circle')).toBeNull();
+    expect(doc.querySelector('path')).toBeNull();
+    expect(doc.querySelector('rect')).toBeNull();
+    expect(doc.querySelector('.rf-fixed-icon use')).not.toBeNull();
+    expect(doc.querySelector('strong').textContent).toBe('this');
+    expect(doc.querySelector('b').textContent).toBe('Keep this too');
+    expect(doc.querySelectorAll('strong')[1].textContent).toBe('Keep this edge');
+  });
+
   it('normalizes target values before securing new browsing contexts', () => {
     const html = renderTemplate(
       '<a href="https://example.com" target="  _BlAnK ">New tab</a>' +
