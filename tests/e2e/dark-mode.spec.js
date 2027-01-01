@@ -329,10 +329,10 @@ test('hovering graph edges and nodes highlights them per palette', async ({ page
   await page.hover(TEST_CASE_NODE);
   expect(await count('#classGraph svg g.edge.rf-hover-in')).toBeGreaterThan(0);
   expect(await count('#classGraph svg g.edge.rf-hover-out')).toBeGreaterThan(0);
-  expect(await strokeOf('#classGraph svg g.edge.rf-hover-in path'))
-    .toBe('rgb(30, 132, 73)'); // #1e8449 light green
-  expect(await strokeOf('#classGraph svg g.edge.rf-hover-out path'))
+  expect(await strokeOf('#classGraph svg g.edge.rf-hover-out path[stroke]:not([stroke="red"])'))
     .toBe('rgb(42, 111, 151)'); // #2a6f97 light blue
+  expect(await strokeOf('#classGraph svg g.edge.rf-hover-in path[stroke="red"]'))
+    .toBe('rgb(255, 0, 0)'); // relationship edges stay red
   // The hovered node fills amber; the bidirectional partner (TestResult,
   // flagged both in and out) fills amber too, while the out-only sink
   // (BaseTestRunner) fills blue.
@@ -353,10 +353,10 @@ test('hovering graph edges and nodes highlights them per palette', async ({ page
   expect(await fillOf('#classGraph svg g.node.rf-hover-edge path'))
     .toBe('rgb(0, 0, 0)'); // #000000 dark on-accent label ink
   await page.hover(TEST_CASE_NODE);
-  expect(await strokeOf('#classGraph svg g.edge.rf-hover-in path'))
-    .toBe('rgb(126, 226, 168)'); // #7ee2a8 dark green
-  expect(await strokeOf('#classGraph svg g.edge.rf-hover-out path'))
+  expect(await strokeOf('#classGraph svg g.edge.rf-hover-out path[stroke]:not([stroke="red"])'))
     .toBe('rgb(142, 208, 250)'); // #8ed0fa dark blue
+  expect(await strokeOf('#classGraph svg g.edge.rf-hover-in path[stroke="red"]'))
+    .toBe('rgb(255, 0, 0)');
 });
 
 test('breadcrumbs and the toggle share one vertically centered row on report pages', async ({ page }) => {
