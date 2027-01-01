@@ -322,9 +322,7 @@ test('hovering graph edges and nodes highlights them per palette', async ({ page
   expect(await fillOf('#classGraph svg g.node.rf-hover-edge path'))
     .toBe('rgb(255, 255, 255)'); // #ffffff light on-accent label ink
 
-  // Hovering a node colors incoming (green) and outgoing (blue) separately;
-  // TestCase has both directions in the fixture (TestCase -> TestResult and
-  // TestResult -> TestCase), so both states apply.
+  // TestCase has a red incoming removal edge and ordinary outgoing edges.
   const TEST_CASE_NODE = '#classGraph svg g.node:has-text("TestCase") ellipse';
   await page.hover(TEST_CASE_NODE);
   expect(await count('#classGraph svg g.edge.rf-hover-in')).toBeGreaterThan(0);
@@ -343,6 +341,12 @@ test('hovering graph edges and nodes highlights them per palette', async ({ page
   expect(await fillOf('#classGraph svg g.node.rf-hover-out:not(.rf-hover-in) ellipse'))
     .toBe('rgb(42, 111, 151)');
 
+  // Hover BaseTestRunner to highlight the ordinary TestCase -> BaseTestRunner edge.
+  const runner = page.locator('#classGraph svg g.node:has-text("BaseTestRunner") ellipse');
+  const incomingEdge = page.locator('#classGraph svg g.edge.rf-hover-in path[stroke]:not([stroke="red"])');
+  await runner.hover();
+  await expect(incomingEdge).toHaveCSS('stroke', 'rgb(30, 132, 73)'); // #1e8449 light green
+
   // The dark palette swaps to its own bright accents with black label ink.
   await page.locator('#rf-theme-dark').check();
   await page.hover('#classGraph svg g.edge path');
@@ -357,6 +361,8 @@ test('hovering graph edges and nodes highlights them per palette', async ({ page
     .toBe('rgb(142, 208, 250)'); // #8ed0fa dark blue
   expect(await strokeOf('#classGraph svg g.edge.rf-hover-in path[stroke="red"]'))
     .toBe('rgb(255, 0, 0)');
+  await runner.hover();
+  await expect(incomingEdge).toHaveCSS('stroke', 'rgb(126, 226, 168)'); // #7ee2a8 dark green
 });
 
 test('breadcrumbs and the toggle share one vertically centered row on report pages', async ({ page }) => {
