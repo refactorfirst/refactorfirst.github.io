@@ -1782,6 +1782,26 @@ describe('graph hover highlights', () => {
     expect(document.getElementById('edge-bad').getAttribute('class')).toBe('edge');
   });
 
+  it('keeps red DOT relationship edges red while hovered and thickens them', () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../app/globals.css'), 'utf8');
+    expect(css).toMatch(/--graph-relationship-red:\s*red;/);
+    for (const state of ['rf-hover-edge', 'rf-hover-in', 'rf-hover-out']) {
+      const escapedState = state.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pathRule = css.match(
+        new RegExp(`g\\.edge\\.${escapedState} path\\[stroke="red"\\][^\\{]*\\{([^}]*)\\}`)
+      );
+      const polygonRule = css.match(
+        new RegExp(`g\\.edge\\.${escapedState} polygon\\[fill="red"\\][^\\{]*\\{([^}]*)\\}`)
+      );
+      expect(pathRule).toBeTruthy();
+      expect(pathRule[1]).toMatch(/stroke:\s*var\(--graph-relationship-red\)/);
+      expect(pathRule[1]).toMatch(/stroke-width:\s*2\.5px/);
+      expect(polygonRule).toBeTruthy();
+      expect(polygonRule[1]).toMatch(/stroke:\s*var\(--graph-relationship-red\)/);
+      expect(polygonRule[1]).toMatch(/fill:\s*var\(--graph-relationship-red\)/);
+    }
+  });
+
   it('clears every state when the pointer moves onto the graph background', async () => {
     await initWasmGraphs({ classMap: { hierarchy: classHierarchy, dotThresholdExceeded: false } });
     hoverOver(document.getElementById('shape-A'));
@@ -2149,14 +2169,17 @@ describe('createForceGraph hover highlights', () => {
     expect(spriteB.color).toBe('#f0b95a');
     // …and C, only an incoming source, goes dark green.
     expect(spriteC.color).toBe('#7ee2a8');
-    // Links follow: incoming dark green, outgoing dark blue, both thickened
-    // with flowing particles — the accent overrides the DOT red while
-    // hovered.
+    // Plain links follow the directional accents; the red removal link keeps
+    // its color while still thickening and animating.
     expect(captured.accessors.linkColor(ba)).toBe('#7ee2a8');
     expect(captured.accessors.linkColor(ca)).toBe('#7ee2a8');
-    expect(captured.accessors.linkColor(ab)).toBe('#8ed0fa');
+    expect(captured.accessors.linkColor(ab)).toBe('red');
     expect(captured.accessors.linkWidth(ab)).toBe(4);
     expect(captured.accessors.linkDirectionalParticles(ab)).toBe(4);
+
+    captured.accessors.onNodeHover(b);
+    expect(captured.accessors.linkColor(ab)).toBe('red');
+    expect(captured.accessors.linkWidth(ab)).toBe(4);
   });
 
   it('restores the DOT-specified link colors when the hover clears', async () => {
@@ -2169,16 +2192,16 @@ describe('createForceGraph hover highlights', () => {
 
     const spriteA = captured.accessors.nodeThreeObject(a);
     captured.accessors.onNodeHover(a);
-    // Flagged: the accent overrides the DOT red while hovered…
+    // Flagged: the removal link stays red while it thickens…
     expect(spriteA.color).toBe('#f0b95a');
-    expect(captured.accessors.linkColor(ab)).toBe('#8ed0fa');
+    expect(captured.accessors.linkColor(ab)).toBe('red');
     // …and clearing the hover restores the DOT colors and the sprite's own.
     captured.accessors.onNodeHover(null);
     expect(spriteA.color).toBe('white');
     expect(captured.accessors.linkColor(ab)).toBe('red');
   });
 
-  it('flags a hovered link and both endpoints with the amber attention accent', async () => {
+  it('flags a hovered link and both endpoints while preserving a red link', async () => {
     const { captured, data } = await buildGraph();
     const [a, b] = data.nodes;
     const link = data.links[0]; // A -> B
@@ -2188,7 +2211,7 @@ describe('createForceGraph hover highlights', () => {
     captured.accessors.onLinkHover(link);
     expect(spriteA.color).toBe('#f0b95a');
     expect(spriteB.color).toBe('#f0b95a');
-    expect(captured.accessors.linkColor(link)).toBe('#f0b95a');
+    expect(captured.accessors.linkColor(link)).toBe('red');
     expect(captured.accessors.linkWidth(link)).toBe(4);
     expect(captured.accessors.linkDirectionalParticles(link)).toBe(4);
   });
@@ -2522,6 +2545,10 @@ describe('bindSigmaHoverHighlight', () => {
       .toEqual({ size: 3, color: '#2a6f97' });
     expect(instance.installed.edgeReducer('eAC', { size: 1, color: 'black' }))
       .toEqual({ size: 3, color: '#2a6f97' });
+    expect(instance.installed.edgeReducer('eBA', { size: 1, color: 'red' }))
+      .toEqual({ size: 3, color: 'red' });
+    expect(instance.installed.edgeReducer('eAC', { size: 1, color: 'red' }))
+      .toEqual({ size: 3, color: 'red' });
     // …while unrelated edges keep their display data.
     const unrelated = { size: 1, color: 'black' };
     expect(instance.installed.edgeReducer('eBD', unrelated)).toBe(unrelated);

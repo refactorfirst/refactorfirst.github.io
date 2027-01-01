@@ -35,6 +35,7 @@
   /* vizdom WASM graph edges bake black stroke/fill attributes into the SVG;
      palette-driven so the dark theme can swap them to a readable tint. */
   --graph-line: #000000;
+  --graph-relationship-red: red;
   /* Break-up package clusters: vizdom bakes fillcolor=pink onto the cluster
      rect with the default black stroke/label glyphs. The light values equal
      those baked colors, so the re-driving rules below never change the
@@ -97,6 +98,7 @@
    table headers, zebra rows, scrollbars) via mvp's own variable plumbing. */
 html:root {
   --color-bg: var(--bg-color);
+  --graph-relationship-red: red;
   --color-text: var(--text-color);
   --color-bg-secondary: var(--surface-color);
   --color-text-secondary: var(--muted-color);
@@ -133,6 +135,7 @@ html:root {
   /* Hamburger glyph + 1px border on the dark menu surface (6.8:1). */
   --menu-toggle-color: #6fb1d9;
   --graph-line: #9fb0c0;
+  --graph-relationship-red: red;
   /* Break-up package clusters: the baked pink is a glaring pastel slab on
      the dark page (11.8:1) and swallows the #9fb0c0 edges crossing it
      (1.45:1), so the box drops to a deep rose — flagged against the
@@ -209,6 +212,7 @@ html:root {
     /* Hamburger glyph + 1px border on the dark menu surface (6.8:1). */
     --menu-toggle-color: #6fb1d9;
     --graph-line: #9fb0c0;
+    --graph-relationship-red: red;
     /* Break-up package clusters: the baked pink is a glaring pastel slab on
        the dark page (11.8:1) and swallows the #9fb0c0 edges crossing it
        (1.45:1), so the box drops to a deep rose — flagged against the
@@ -1128,6 +1132,7 @@ main#app .fullscreen-svg g.cluster rect[fill="pink"] ~ path[fill="black"] {
    with the amber attention accent; hovering a node flags it with the same
    accent while its incoming edges + source nodes go green and its outgoing
    edges + sink nodes go blue, so dependency direction reads at a glance.
+   Red relationship edges keep their red color while still thickening.
    Highlighted nodes FILL with their accent (their baked white/red/pink fill
    yields to the highlight like red removal edges do), and the node labels —
    glyph paths with a baked black fill riding on the shape — re-ink to
@@ -1178,6 +1183,20 @@ main#app .fullscreen-svg g.edge.rf-hover-out path[stroke] {
 main#app .fullscreen-svg g.edge.rf-hover-out polygon {
   stroke: var(--graph-hover-out);
   fill: var(--graph-hover-out);
+}
+
+main#app .fullscreen-svg g.edge.rf-hover-edge path[stroke="red"],
+main#app .fullscreen-svg g.edge.rf-hover-in path[stroke="red"],
+main#app .fullscreen-svg g.edge.rf-hover-out path[stroke="red"] {
+  stroke: var(--graph-relationship-red);
+  stroke-width: 2.5px;
+}
+
+main#app .fullscreen-svg g.edge.rf-hover-edge polygon[fill="red"],
+main#app .fullscreen-svg g.edge.rf-hover-in polygon[fill="red"],
+main#app .fullscreen-svg g.edge.rf-hover-out polygon[fill="red"] {
+  stroke: var(--graph-relationship-red);
+  fill: var(--graph-relationship-red);
 }
 
 main#app .fullscreen-svg g.node.rf-hover-out ellipse,

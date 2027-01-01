@@ -179,6 +179,13 @@ describe('dark mode cascade structure', () => {
       if (PALETTE_SELECTORS.has(selector)) continue;
       expect(match[2]).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
       expect(match[2]).not.toMatch(/rgba?\(/);
+      expect(match[2]).not.toMatch(/:\s*red\b/);
+    }
+  });
+
+  it('declares the graph relationship red in every palette block', () => {
+    for (const selector of PALETTE_SELECTORS) {
+      expect(cssVarsOf(rules.get(selector) || '').get('--graph-relationship-red')).toBe('red');
     }
   });
 
