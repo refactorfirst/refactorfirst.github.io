@@ -1128,6 +1128,7 @@ main#app .fullscreen-svg g.cluster rect[fill="pink"] ~ path[fill="black"] {
    with the amber attention accent; hovering a node flags it with the same
    accent while its incoming edges + source nodes go green and its outgoing
    edges + sink nodes go blue, so dependency direction reads at a glance.
+   Red relationship edges keep their red color while still thickening.
    Highlighted nodes FILL with their accent (their baked white/red/pink fill
    yields to the highlight like red removal edges do), and the node labels —
    glyph paths with a baked black fill riding on the shape — re-ink to
@@ -1178,6 +1179,20 @@ main#app .fullscreen-svg g.edge.rf-hover-out path[stroke] {
 main#app .fullscreen-svg g.edge.rf-hover-out polygon {
   stroke: var(--graph-hover-out);
   fill: var(--graph-hover-out);
+}
+
+main#app .fullscreen-svg g.edge.rf-hover-edge path[stroke="red"],
+main#app .fullscreen-svg g.edge.rf-hover-in path[stroke="red"],
+main#app .fullscreen-svg g.edge.rf-hover-out path[stroke="red"] {
+  stroke: red;
+  stroke-width: 2.5px;
+}
+
+main#app .fullscreen-svg g.edge.rf-hover-edge polygon[fill="red"],
+main#app .fullscreen-svg g.edge.rf-hover-in polygon[fill="red"],
+main#app .fullscreen-svg g.edge.rf-hover-out polygon[fill="red"] {
+  stroke: red;
+  fill: red;
 }
 
 main#app .fullscreen-svg g.node.rf-hover-out ellipse,
