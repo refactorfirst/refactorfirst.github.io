@@ -55,3 +55,4 @@ temp/
 
 # Lock files (keep bun.lock, ignore others)
 # Note: We keep bun.lock since this project uses Bun
+/coderabbit-fixes.json

@@ -1784,9 +1784,21 @@ describe('graph hover highlights', () => {
 
   it('keeps red DOT relationship edges red while hovered and thickens them', () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../app/globals.css'), 'utf8');
+    expect(css).toMatch(/--graph-relationship-red:\s*red;/);
     for (const state of ['rf-hover-edge', 'rf-hover-in', 'rf-hover-out']) {
-      expect(css).toContain(`g.edge.${state} path[stroke="red"]`);
-      expect(css).toContain(`g.edge.${state} polygon[fill="red"]`);
+      const escapedState = state.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pathRule = css.match(
+        new RegExp(`g\\.edge\\.${escapedState} path\\[stroke="red"\\][^\\{]*\\{([^}]*)\\}`)
+      );
+      const polygonRule = css.match(
+        new RegExp(`g\\.edge\\.${escapedState} polygon\\[fill="red"\\][^\\{]*\\{([^}]*)\\}`)
+      );
+      expect(pathRule).toBeTruthy();
+      expect(pathRule[1]).toMatch(/stroke:\s*var\(--graph-relationship-red\)/);
+      expect(pathRule[1]).toMatch(/stroke-width:\s*2\.5px/);
+      expect(polygonRule).toBeTruthy();
+      expect(polygonRule[1]).toMatch(/stroke:\s*var\(--graph-relationship-red\)/);
+      expect(polygonRule[1]).toMatch(/fill:\s*var\(--graph-relationship-red\)/);
     }
   });
 
